@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>sharebite · case study · michelle mah</title>
+  <title>ShareBite · Case Study · Michelle Mah</title>
   <meta name="description" content="ShareBite case study: designing a neighbourhood food-sharing app from scenarios to a live prototype. By Michelle Mah." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍅</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,7 +27,7 @@
     .cs b { color: var(--c1); }
     .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.5rem 0; }
     .meta-grid .card { padding: 1.1rem 1.3rem; }
-    .meta-grid span { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: lowercase; }
+    .meta-grid span { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
     .meta-grid strong { font-family: 'Fraunces', serif; font-weight: 600; color: var(--text); }
     .cs-links { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-bottom: 2rem; }
     .cover { border-radius: var(--radius); overflow: hidden; border: 1.5px solid var(--card-edge); box-shadow: var(--shadow-lg); }
@@ -75,13 +75,13 @@
   <main class="cs">
     <a href="../index.html#projects" class="cs-back">← back to projects</a>
 
-    <h1>sharebite 🍅</h1>
-    <p class="lede">designing a neighbourhood food-sharing app, from scenarios to a live prototype</p>
+    <h1>ShareBite 🍅</h1>
+    <p class="lede">Designing a neighbourhood food-sharing app, from scenarios to a live prototype</p>
 
     <div class="meta-grid">
-      <div class="card"><span>my role</span><strong>product &amp; system designer</strong></div>
-      <div class="card"><span>type</span><strong>class project → working prototype</strong></div>
-      <div class="card"><span>built with</span><strong>python, flask, sqlite, javascript · AI coding assistance</strong></div>
+      <div class="card"><span>My Role</span><strong>Product &amp; System Designer</strong></div>
+      <div class="card"><span>Type</span><strong>Class Project → Working Prototype</strong></div>
+      <div class="card"><span>Built With</span><strong>Python, Flask, SQLite, JavaScript · AI Coding Assistance</strong></div>
     </div>
 
     <div class="cs-links">
@@ -92,63 +92,63 @@
 
     <div class="cover"><img src="../assets/sharebite/cover.jpg?v=1" alt="sharebite on desktop: browsing free food near oakland, pittsburgh" /></div>
 
-    <h2>the problem</h2>
+    <h2>The Problem</h2>
     <p>Good food gets thrown out at home every day: the extra half tray from Sunday dinner, a glut of garden tomatoes, groceries bought twice. Often someone a few streets away would gladly use it. What's missing is a simple, trustworthy way to say “this is available, come and get it” without posting your home address to strangers.</p>
     <p><b>ShareBite</b> is a web app where neighbours post food they won't use, and people nearby claim it before it goes to waste.</p>
 
-    <h2>users</h2>
+    <h2>Users</h2>
     <ul>
       <li><b>Givers</b> have surplus food. They want posting to take a minute, to hand food over to someone reliable, and to keep their address private until someone has actually committed to coming.</li>
       <li><b>Receivers</b> want free food nearby. They need to know what it is, roughly where it is, when they can pick it up, and that it's really theirs before they travel.</li>
     </ul>
     <p>Two more roles exist in the design but have no screens: <b>support staff</b>, who review reports, and <b>system services</b>, such as the scheduler that expires listings.</p>
 
-    <h2>my design process</h2>
+    <h2>My Design Process</h2>
     <p>I worked from the outside in, letting each step define the next.</p>
     <ol class="steps">
-      <li class="card"><h3>scenarios</h3>
+      <li class="card"><h3>Scenarios</h3>
         <p>I started with ten scenarios in plain language. For example: <i>a Receiver claims a listing, marking it unavailable to others</i>. Each became a short sequence of what the person does and what the system must do, which surfaced the hard parts early. Two people claiming the same food at once was one of them.</p></li>
-      <li class="card"><h3>entities</h3>
+      <li class="card"><h3>Entities</h3>
         <p>From the scenarios I identified <b>11 business entities</b> (Giver, Receiver, Listing, Claim, Message, Notification, Rating, Favourite, Pickup Location, Report, Rating Response), each with its properties, constraints and relationships, such as <i>a listing can have at most one active claim</i>.</p></li>
-      <li class="card"><h3>logic &amp; workflows</h3>
+      <li class="card"><h3>Logic &amp; Workflows</h3>
         <p><b>8 pieces of business logic</b>, including Claim Validation, Contact Info Reveal, Distance Calculation and Rating Aggregation, and <b>2 workflows</b>: the Listing Lifecycle (post → claim → reveal → message → confirm → complete, or expire, with cancellations, no-shows and disputes) and Account Registration.</p></li>
-      <li class="card"><h3>services</h3>
+      <li class="card"><h3>Services</h3>
         <p><b>19 services in five layers</b> (data, business, workflow, gateway, utility), with one rule: requests flow down the layers and <b>data services never call each other</b>. That rule is why claiming a listing and creating the claim live in one service, so a claim happens in one step.</p></li>
       <li class="card"><h3>REST API</h3>
         <p>Each data service became a resource, plus two computed ones (distance and rating summary) that are worked out on request and never stored. I also wrote down which URLs should <b>not</b> exist, and why. For example, there's no way to edit a message, so a conversation can't be rewritten after a dispute.</p></li>
-      <li class="card"><h3>access control</h3>
+      <li class="card"><h3>Access Control</h3>
         <p>For every URL I defined exactly who may call it: anyone, any signed-in user, “that Giver”, the two people on a claim, the rated person, support staff, or system only. This was the hardest step, because a data service can't check another service's data, so the workflow and gateway had to do those checks first.</p></li>
-      <li class="card"><h3>prototype</h3>
+      <li class="card"><h3>Prototype</h3>
         <p>The API was built during the class, with 80 tests covering every URL and access rule. I turned it into a working product: a mobile-first website for both roles following my UI mockups, a one-click demo mode, and a free deployment. I directed and reviewed the build and made the product calls, using Claude Code as an AI coding assistant for the implementation.</p></li>
     </ol>
 
-    <h2>key decisions</h2>
+    <h2>Key Decisions</h2>
     <div class="decisions">
-      <div class="card"><h3>claim in one step</h3><p>A single conditional update means two people racing for the same food can never both “win”. Reliability was one of my two highest-priority quality attributes.</p></div>
-      <div class="card"><h3>address only after claiming</h3><p>A leaked home address is a safety risk, not just a privacy one. Before claiming, Receivers see only the neighbourhood.</p></div>
-      <div class="card"><h3>distance rounded to 0.5 km</h3><p>I realised a calculation can leak private data: exact distances from a few points could locate a home.</p></div>
-      <div class="card"><h3>an access rule on every URL</h3><p>401 without a valid session, 403 for anyone the rule doesn't allow, and 405 for URLs that shouldn't exist.</p></div>
-      <div class="card"><h3>soft deletes</h3><p>Past claims, ratings and reports must still make sense after someone deletes a listing or their account.</p></div>
-      <div class="card"><h3>internal login, not “sign in with google”</h3><p>One person can be both a Giver and a Receiver with separate accounts, which doesn't fit one Google identity. The cost: hashing passwords and locking accounts after failed logins myself.</p></div>
+      <div class="card"><h3>Claim in One Step</h3><p>A single conditional update means two people racing for the same food can never both “win”. Reliability was one of my two highest-priority quality attributes.</p></div>
+      <div class="card"><h3>Address Only After Claiming</h3><p>A leaked home address is a safety risk, not just a privacy one. Before claiming, Receivers see only the neighbourhood.</p></div>
+      <div class="card"><h3>Distance Rounded to 0.5 km</h3><p>I realised a calculation can leak private data: exact distances from a few points could locate a home.</p></div>
+      <div class="card"><h3>An Access Rule on Every URL</h3><p>401 without a valid session, 403 for anyone the rule doesn't allow, and 405 for URLs that shouldn't exist.</p></div>
+      <div class="card"><h3>Soft Deletes</h3><p>Past claims, ratings and reports must still make sense after someone deletes a listing or their account.</p></div>
+      <div class="card"><h3>Internal Login, Not “Sign In with Google”</h3><p>One person can be both a Giver and a Receiver with separate accounts, which doesn't fit one Google identity. The cost: hashing passwords and locking accounts after failed logins myself.</p></div>
     </div>
 
-    <h2>the result</h2>
+    <h2>The Result</h2>
     <p>The Receiver flow on a phone: browse, see only the area and a rounded distance, claim in one tap, then get the address, message the Giver and rate each other.</p>
     <div class="shots">
-      <figure><img src="../assets/sharebite/02-browse.jpg" alt="browse page with food listings" loading="lazy" /><figcaption>browse</figcaption></figure>
-      <figure><img src="../assets/sharebite/03-before-claim.jpg" alt="listing before claiming, showing only the area and distance" loading="lazy" /><figcaption>before a claim</figcaption></figure>
-      <figure><img src="../assets/sharebite/04-after-claim.jpg" alt="listing after claiming, showing the address and giver's phone" loading="lazy" /><figcaption>after a claim</figcaption></figure>
-      <figure><img src="../assets/sharebite/06-messages.jpg" alt="messages between receiver and giver" loading="lazy" /><figcaption>messages</figcaption></figure>
+      <figure><img src="../assets/sharebite/02-browse.jpg" alt="browse page with food listings" loading="lazy" /><figcaption>Browse</figcaption></figure>
+      <figure><img src="../assets/sharebite/03-before-claim.jpg" alt="listing before claiming, showing only the area and distance" loading="lazy" /><figcaption>Before a Claim</figcaption></figure>
+      <figure><img src="../assets/sharebite/04-after-claim.jpg" alt="listing after claiming, showing the address and giver's phone" loading="lazy" /><figcaption>After a Claim</figcaption></figure>
+      <figure><img src="../assets/sharebite/06-messages.jpg" alt="messages between receiver and giver" loading="lazy" /><figcaption>Messages</figcaption></figure>
     </div>
     <p>On the Giver side, a dashboard shows incoming claims and pickups still to rate, and posting food takes about a minute.</p>
     <div class="shots">
-      <figure><img src="../assets/sharebite/09-giver-dashboard.jpg" alt="giver dashboard with stats and incoming claims" loading="lazy" /><figcaption>giver dashboard</figcaption></figure>
-      <figure><img src="../assets/sharebite/10-post-food.jpg" alt="form for posting food" loading="lazy" /><figcaption>posting food</figcaption></figure>
-      <figure><img src="../assets/sharebite/07-rate.jpg" alt="rating the other person after pickup" loading="lazy" /><figcaption>rating</figcaption></figure>
-      <figure><img src="../assets/sharebite/08-profile.jpg" alt="profile with rating summary" loading="lazy" /><figcaption>rating summary</figcaption></figure>
+      <figure><img src="../assets/sharebite/09-giver-dashboard.jpg" alt="giver dashboard with stats and incoming claims" loading="lazy" /><figcaption>Giver Dashboard</figcaption></figure>
+      <figure><img src="../assets/sharebite/10-post-food.jpg" alt="form for posting food" loading="lazy" /><figcaption>Posting Food</figcaption></figure>
+      <figure><img src="../assets/sharebite/07-rate.jpg" alt="rating the other person after pickup" loading="lazy" /><figcaption>Rating</figcaption></figure>
+      <figure><img src="../assets/sharebite/08-profile.jpg" alt="profile with rating summary" loading="lazy" /><figcaption>Rating Summary</figcaption></figure>
     </div>
 
-    <h2>what i learned</h2>
+    <h2>What I Learned</h2>
     <ul>
       <li><b>Access control is product design.</b> Deciding who can see an address, a phone number or a rating shaped the screens as much as any wireframe did. The “before” and “after” states of the listing page come straight from the access rules.</li>
       <li><b>Calculations can leak private data.</b> A helpful “how far away is it?” feature could have revealed someone's home. Rounding it was a small change with a big safety payoff.</li>
@@ -157,7 +157,7 @@
       <li><b>A demo needs its own design.</b> For strangers to try a two-sided app alone, they need ready-made history and a counterpart who responds, so I built demo accounts with made-up neighbours who reply.</li>
     </ul>
 
-    <h2>what i'd do next</h2>
+    <h2>What I'd Do Next</h2>
     <ul>
       <li><b>Notifications:</b> in-app alerts when a listing is claimed or a message arrives, then email or SMS</li>
       <li><b>A real scheduler</b> for listing expiry, and automatic completion when only one side confirms</li>
