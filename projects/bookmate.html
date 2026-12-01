@@ -157,12 +157,12 @@
     <div class="stats">
       <div class="card"><strong>86%</strong><span>of personal picks liked, vs 42% of random picks</span></div>
       <div class="card"><strong>8 of 10</strong><span>books picked for the reader after one round</span></div>
-      <div class="card"><strong>19</strong><span>automated tests, from none in 2024</span></div>
+      <div class="card"><strong>25</strong><span>automated tests, from none in 2024</span></div>
     </div>
     <p class="note">the like rates come from one scripted test reader who loves magic, dragons and wizards, not from user research. testing with real readers is next.</p>
 
     <h2>after launch</h2>
-    <p>Using the live app surfaced one bug and three requests, all shipped within a day.</p>
+    <p>Using the live app surfaced one bug and three requests, all shipped within a day. Community reviews, the idea from the first version of this page, followed the next day.</p>
 
     <h3>bug: matched books came back</h3>
     <p>Reproducing it showed three causes:</p>
@@ -184,6 +184,20 @@
       <figure><img src="../assets/bookmate/finished.jpg?v=1" alt="the finished tab with dates, a 5-star review and a how was it prompt" loading="lazy" /><figcaption>the finished shelf, with reviews</figcaption></figure>
     </div>
 
+    <h3>community reviews</h3>
+    <p>Reviews were private notes. The next step was letting readers see what other people thought of the same book, which raised more product questions than code ones.</p>
+    <div class="decisions">
+      <div class="card"><h3>sharing is a choice</h3><p>When you review a finished book, a “share with the community” box is ticked, with your username shown next to it. You can untick it, or make a shared review private again later. Notes on books you haven't finished are never shared.</p></div>
+      <div class="card"><h3>a page for every book</h3><p>Book pages show everyone's shared reviews and an average rating, and open for any book, not just your own. A book you discover in the feed can go straight onto your pile.</p></div>
+      <div class="card"><h3>a live feed</h3><p>A community page lists the newest shared reviews and checks for more every 15 seconds, highlighting new ones as they arrive. It pauses while the tab is hidden, so idle tabs don't load the server.</p></div>
+      <div class="card"><h3>moderation from day one</h3><p>Readers can report a review; three reports from different readers hide it. Posting, reporting, logging in and signing up are rate limited, to slow down spam and password guessing.</p></div>
+    </div>
+    <p>Two smaller additions came with it: an <b>undo button</b> for accidental swipes (it also takes back what the recommender learned), and swipe cards now show the <b>average rating from BookMate readers</b>.</p>
+    <div class="shots" style="margin-top:1rem">
+      <figure><img src="../assets/bookmate/community.jpg?v=1" alt="the community page: a live feed of reviews with covers, star ratings and report buttons" loading="lazy" /><figcaption>the live community feed (sample reviews)</figcaption></figure>
+      <figure><img src="../assets/bookmate/book-reviews.jpg?v=1" alt="a book page's what other readers think section, with another reader's review and your own" loading="lazy" /><figcaption>what other readers think, on a book's page</figcaption></figure>
+    </div>
+
     <h2>what i learned</h2>
     <ul>
       <li><b>Measure the thing you're claiming.</b> Keeping some picks random felt like a compromise until it became the control group that shows whether recommendations work.</li>
@@ -191,6 +205,7 @@
       <li><b>Test your own logic like a user would.</b> Playing a reader with a clear taste exposed a ranking flaw that looked fine in code.</li>
       <li><b>Polished isn't the same as designed.</b> The first redesign used every trendy pattern. Naming those patterns and replacing them with on-theme ones (a library card, a real shelf) gave BookMate a personality.</li>
       <li><b>Launching is when the real bugs show up.</b> A repeat-books bug only appeared with fast, real swiping; reproducing it with a stress test found three causes, not one.</li>
+      <li><b>Social features are mostly policy.</b> The feed itself was quick to build. The real decisions were who sees a review, how to take it back, and what happens when someone abuses it.</li>
       <li><b>Growth levers have costs.</b> A sign-up wall would help retention for real users but hurt the people most likely to see a portfolio project.</li>
     </ul>
 
@@ -199,7 +214,8 @@
       <li><b>Test with 5–8 real readers</b> over two sessions, tracking like rates, rounds per visit and return visits</li>
       <li><b>Match by meaning:</b> compare book descriptions with AI text embeddings, to fix books with thin topic tags</li>
       <li><b>“Readers like you also liked”</b>, once there are enough readers to learn from</li>
-      <li><b>Community reviews:</b> a page per book showing what other readers thought, and a live feed of what people are finishing and rating. Reviews would need moderation and a choice to keep them private.</li>
+      <li><b>A moderation queue</b> so reported reviews get a human look instead of only being hidden automatically</li>
+      <li><b>Follow readers</b> whose taste matches yours, and filter the feed to them</li>
       <li><b>Real swipe gestures</b>: drag the card left or right</li>
     </ul>
 
