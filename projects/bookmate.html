@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>bookmate · case study · michelle mah</title>
+  <meta name="description" content="BookMate case study: rebuilding a bootcamp capstone into a dating app for books that learns each reader's taste. By Michelle Mah." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Quicksand:wght@400;500;600&family=Caveat:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css?v=13" />
+  <script>
+    // use the same light/dark choice as the home page
+    document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
+  </script>
+  <style>
+    .cs { max-width: 860px; margin: 0 auto; padding: 2.5rem 2.5rem 4rem; position: relative; z-index: 1; }
+    .cs-back { display: inline-block; font-weight: 600; margin-bottom: 1.5rem; }
+    .cs h1 { font-size: clamp(2.4rem, 6vw, 4rem); color: var(--c1); margin-bottom: 0.6rem; }
+    .cs .lede { font-size: 1.15rem; color: var(--muted); font-style: italic; margin-bottom: 1.5rem; }
+    .cs h2 { font-size: clamp(1.6rem, 3.4vw, 2.2rem); color: var(--c1); margin: 3rem 0 1rem; }
+    .cs h3 { font-size: 1.15rem; color: var(--c3); margin: 1.6rem 0 0.4rem; }
+    .cs p { margin-bottom: 1rem; }
+    .cs ul { padding-left: 1.2rem; margin-bottom: 1rem; }
+    .cs li { margin-bottom: 0.45rem; }
+    .cs b { color: var(--c1); }
+    .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.5rem 0; }
+    .meta-grid .card { padding: 1.1rem 1.3rem; }
+    .meta-grid span { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: lowercase; }
+    .meta-grid strong { font-family: 'Fraunces', serif; font-weight: 600; color: var(--text); }
+    .cs-links { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-bottom: 2rem; }
+    .cover { border-radius: var(--radius); overflow: hidden; border: 1.5px solid var(--card-edge); box-shadow: var(--shadow-lg); }
+    .steps { counter-reset: step; list-style: none; padding: 0 !important; }
+    .steps > li { counter-increment: step; position: relative; padding: 1.3rem 1.5rem 1.1rem 4rem; margin-bottom: 0.9rem; }
+    .steps > li::before {
+      content: counter(step); position: absolute; left: 1.2rem; top: 1.25rem;
+      width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center;
+      font-family: 'Fraunces', serif; font-weight: 600; color: white;
+      background: linear-gradient(135deg, var(--c1), var(--c3));
+    }
+    .steps h3 { margin: 0 0 0.3rem; }
+    .steps p:last-child { margin-bottom: 0; }
+    .decisions { display: grid; gap: 0.9rem; }
+    .decisions .card { padding: 1.2rem 1.4rem; }
+    .decisions h3 { margin: 0 0 0.25rem; color: var(--c4); }
+    .decisions p { margin: 0; }
+    .shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.9rem; margin: 1rem 0 0.5rem; }
+    .shots figure { margin: 0; }
+    .shots img { border-radius: 16px; border: 1.5px solid var(--card-edge); box-shadow: var(--shadow); }
+    .shots figcaption { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 0.4rem; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.2rem 0; }
+    .stats .card { padding: 1.1rem 1.3rem; text-align: center; }
+    .stats strong { display: block; font-family: 'Fraunces', serif; font-size: 2rem; font-weight: 600; color: var(--c1); }
+    .stats span { font-size: 0.85rem; color: var(--muted); }
+    .note { font-size: 0.9rem; color: var(--muted); font-style: italic; }
+    .cs-theme { position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 20; width: 44px; height: 44px;
+      border-radius: 50%; border: 1.5px solid var(--card-edge); background: var(--card); color: var(--text);
+      font-size: 1.1rem; cursor: pointer; box-shadow: var(--shadow); }
+    @media (max-width: 800px) {
+      .cs { padding: 2rem 1.5rem 3rem; }
+      .meta-grid, .stats { grid-template-columns: 1fr; }
+      .shots { grid-template-columns: 1fr; }
+      .steps > li { padding-left: 3.6rem; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="../index.html#home" class="logo"><span class="c1">michelle</span> 👩🏻‍💻 <span class="c2 logo-mah">mah</span></a>
+    <ul>
+      <li><a href="../index.html#about">about me</a></li>
+      <li><a href="../index.html#experience">experience</a></li>
+      <li><a href="../index.html#projects">projects</a></li>
+      <li><a href="../index.html#contact">contact</a></li>
+    </ul>
+  </nav>
+
+  <main class="cs">
+    <a href="../index.html#projects" class="cs-back">← back to projects</a>
+
+    <h1>bookmate 📚</h1>
+    <p class="lede">rebuilding my bootcamp capstone into a dating app for books that learns your taste</p>
+
+    <div class="meta-grid">
+      <div class="card"><span>my role</span><strong>product manager, designer &amp; developer</strong></div>
+      <div class="card"><span>type</span><strong>2024 capstone → 2026 rebuild</strong></div>
+      <div class="card"><span>built with</span><strong>react, express, postgres, open library</strong></div>
+    </div>
+
+    <div class="cs-links">
+      <a href="https://bookmate-mfzd.onrender.com" target="_blank" rel="noopener" class="btn btn-primary">try it live ↗</a>
+      <a href="https://github.com/michelleamah/bookmate" target="_blank" rel="noopener" class="btn btn-ghost">view the code on github</a>
+    </div>
+    <p class="note">the app runs on a free plan, so the first visit after a quiet spell can take about a minute to wake up. no sign-up needed to start swiping.</p>
+
+    <div class="cover"><img src="../assets/bookmate/cover.jpg?v=1" alt="bookmate's swipe screen: The Other Wind by Ursula K. Le Guin, labelled 'because you liked Armageddon's Children'" /></div>
+
+    <h2>the problem</h2>
+    <p>BookMate matches readers with books the way dating apps match people: swipe right to save a book to your “to be read” pile, left to pass. My 2024 capstone proved the idea, but not the product. You picked a genre, saw five random books, and every visit started from zero.</p>
+    <ul>
+      <li><b>It didn't learn.</b> Liking ten fantasy books about dragons changed nothing about the next ten.</li>
+      <li><b>Readers judged books by their covers</b>, literally: each card showed a cover and a title, nothing else.</li>
+      <li><b>Nothing was kept.</b> Ratings and comments vanished on refresh, and the shelf lived in one browser.</li>
+      <li><b>A stale catalogue.</b> Every round came from the same top 50 books per genre, mostly old classics. A fantasy round could open with Machiavelli's <i>The Prince</i>.</li>
+      <li><b>It looked like a template:</b> gradients, pill buttons and emoji everywhere.</li>
+    </ul>
+
+    <h2>how i rebuilt it</h2>
+    <ol class="steps">
+      <li class="card"><h3>make it solid</h3>
+        <p>It didn't install from a fresh copy, liked books could appear twice, and a fast reader could see their books swap mid-swipe. I fixed those, cleaned up the code, and made it start with one command.</p></li>
+      <li class="card"><h3>give readers enough to decide</h3>
+        <p>Each card now has a short description. A language preference (English by default) shows the right edition, so <i>Krew elfów</i> becomes <i>Blood of Elves</i>. Rounds grew to <b>10 books</b>, and the next round loads in the background so “meet 10 more” is instant.</p></li>
+      <li class="card"><h3>keep what readers build</h3>
+        <p>Accounts with hashed passwords save each reader's shelf, notes and taste. Guests can still swipe, and everything they saved moves into their account when they sign up.</p></li>
+      <li class="card"><h3>make it learn</h3>
+        <p>Every like and pass updates a <b>taste profile</b> built from each book's topics and author. After three swipes, about 70% of each round is picked for you, each with a reason, and 30% stays random so you still discover new things.</p></li>
+      <li class="card"><h3>make it feel designed, not generated</h3>
+        <p>My first redesign was polished but anonymous. I listed the template tells and replaced each with something only BookMate would have (more on that below).</p></li>
+      <li class="card"><h3>ship it</h3>
+        <p>It runs as one web service with a Postgres database, has 14 automated tests, and is <a href="https://bookmate-mfzd.onrender.com" target="_blank" rel="noopener">live on Render</a>.</p></li>
+    </ol>
+
+    <h2>how recommendations learn</h2>
+    <p>BookMate is a <b>content-based recommender</b>: it learns which topics and authors you respond to, then asks for more of them.</p>
+    <ol>
+      <li><b>You swipe.</b> Each book carries topics (“dragons”, “time travel”, “found family”) and an author.</li>
+      <li><b>Your taste profile learns.</b> A like adds points to the book's topics and author; a pass takes one away. Older swipes slowly fade, so tastes can change.</li>
+      <li><b>Your strongest interests are sent with the next request.</b> Topics you've liked across several books come first, then a few you've liked once.</li>
+      <li><b>The server ranks books</b> in your genre against them, with at most two per author.</li>
+      <li><b>The next round arrives:</b> about 7 picks for you, each saying why (“because you liked <i>Crooked Kingdom</i>”), and about 3 random ones.</li>
+    </ol>
+    <p>The random share doubles as a control group. Comparing how often you like personal picks against random ones shows whether the learning actually helps, and each reader sees that number in their “your taste” panel.</p>
+
+    <h2>key decisions</h2>
+    <div class="decisions">
+      <div class="card"><h3>10 books a round, not 5 or endless</h3><p>Five ended just as readers got into it. Endless loses the end-of-round moment (“you matched with 3 books”), which is also where the sign-up prompt lands best.</p></div>
+      <div class="card"><h3>no sign-up wall</h3><p>Limiting guests is a real growth lever, but recruiters and first-time visitors won't make an account and would hit a wall in 30 seconds. Guests get a nudge instead.</p></div>
+      <div class="card"><h3>a 70 / 30 mix</h3><p>All-personal picks narrow into a bubble fast. Keeping 30% random protects discovery and gives a baseline to measure against.</p></div>
+      <div class="card"><h3>always say why</h3><p>A small “because you liked…” label builds trust and makes the learning visible, instead of a silent ranking.</p></div>
+      <div class="card"><h3>count repeated likes first</h3><p>Testing showed the topics of the single most recent like were outranking earlier interests. Topics liked across several books now come first, and the rest rotate.</p></div>
+      <div class="card"><h3>from template to personality</h3><p>Solid berry instead of gradients everywhere, a serif for titles, a library checkout card for matches, books standing on real shelves, and copy in BookMate's voice: “who's your type?”, “lining up your dates…”, “your TBR pile”.</p></div>
+    </div>
+
+    <h2>before &amp; after</h2>
+    <div class="shots">
+      <figure><img src="../assets/bookmate/before-swipe.jpg?v=1" alt="2024: a fantasy round shows The Prince by Machiavelli, cover and title only" loading="lazy" /><figcaption>2024: cover and title only</figcaption></figure>
+      <figure><img src="../assets/bookmate/cover.jpg?v=1" alt="2026: a book card with a description and a reason label" loading="lazy" /><figcaption>2026: a description, and why it was picked</figcaption></figure>
+      <figure><img src="../assets/bookmate/before-match.jpg?v=1" alt="2024: a plain It's a match! pop-up" loading="lazy" /><figcaption>2024: a generic pop-up</figcaption></figure>
+      <figure><img src="../assets/bookmate/match.jpg?v=1" alt="2026: a library checkout card stamped MATCHED" loading="lazy" /><figcaption>2026: a stamped library checkout card</figcaption></figure>
+    </div>
+    <div class="cover" style="margin-top:0.9rem"><img src="../assets/bookmate/shelf.jpg?v=1" alt="2026: the TBR pile, with the 'your taste' panel above books on a wooden shelf" loading="lazy" /></div>
+    <p class="note" style="margin-top:0.5rem">the TBR pile and “your taste” panel, shown with a sample reader profile.</p>
+
+    <h2>the result</h2>
+    <div class="stats">
+      <div class="card"><strong>86%</strong><span>of personal picks liked, vs 42% of random picks</span></div>
+      <div class="card"><strong>8 of 10</strong><span>books picked for the reader after one round</span></div>
+      <div class="card"><strong>14</strong><span>automated tests, from none in 2024</span></div>
+    </div>
+    <p class="note">the like rates come from one scripted test reader who loves magic, dragons and wizards, not from user research. testing with real readers is next.</p>
+
+    <h2>what i learned</h2>
+    <ul>
+      <li><b>Measure the thing you're claiming.</b> Keeping some picks random felt like a compromise until it became the control group that shows whether recommendations work.</li>
+      <li><b>Explainability is a feature.</b> “Because you liked…” turned a hidden algorithm into something readers can see, trust and react to.</li>
+      <li><b>Test your own logic like a user would.</b> Playing a reader with a clear taste exposed a ranking flaw that looked fine in code.</li>
+      <li><b>Polished isn't the same as designed.</b> The first redesign used every trendy pattern. Naming those patterns and replacing them with on-theme ones (a library card, a real shelf) gave BookMate a personality.</li>
+      <li><b>Growth levers have costs.</b> A sign-up wall would help retention for real users but hurt the people most likely to see a portfolio project.</li>
+    </ul>
+
+    <h2>what i'd do next</h2>
+    <ul>
+      <li><b>Test with 5–8 real readers</b> over two sessions, tracking like rates, rounds per visit and return visits</li>
+      <li><b>Match by meaning:</b> compare book descriptions with AI text embeddings, to fix books with thin topic tags</li>
+      <li><b>“Readers like you also liked”</b>, once there are enough readers to learn from</li>
+      <li><b>Real swipe gestures</b>: drag the card left or right</li>
+    </ul>
+
+    <div class="cs-links" style="margin-top:2.5rem">
+      <a href="https://bookmate-mfzd.onrender.com" target="_blank" rel="noopener" class="btn btn-primary">try it live ↗</a>
+      <a href="../index.html#projects" class="btn btn-ghost">← back to projects</a>
+    </div>
+  </main>
+
+  <button class="cs-theme" id="cs-theme" aria-label="Toggle dark mode" title="toggle theme">☾</button>
+
+  <footer>
+    <p>made with ♡ &amp; lots of matcha · © <span id="year"></span> michelle mah</p>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+    const btn = document.getElementById('cs-theme');
+    const set = (mode) => {
+      document.documentElement.dataset.theme = mode;
+      btn.textContent = mode === 'dark' ? '☀' : '☾';
+      localStorage.setItem('theme', mode);
+    };
+    set(document.documentElement.dataset.theme);
+    btn.addEventListener('click', () => set(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+  </script>
+</body>
+</html>
