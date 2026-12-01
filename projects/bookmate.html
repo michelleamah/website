@@ -157,9 +157,32 @@
     <div class="stats">
       <div class="card"><strong>86%</strong><span>of personal picks liked, vs 42% of random picks</span></div>
       <div class="card"><strong>8 of 10</strong><span>books picked for the reader after one round</span></div>
-      <div class="card"><strong>14</strong><span>automated tests, from none in 2024</span></div>
+      <div class="card"><strong>19</strong><span>automated tests, from none in 2024</span></div>
     </div>
     <p class="note">the like rates come from one scripted test reader who loves magic, dragons and wizards, not from user research. testing with real readers is next.</p>
+
+    <h2>after launch</h2>
+    <p>Using the live app surfaced one bug and three requests, all shipped within a day.</p>
+
+    <h3>bug: matched books came back</h3>
+    <p>Reproducing it showed three causes:</p>
+    <ul>
+      <li><b>Timing.</b> The next round loads in the background while you swipe, but its “already seen” check ran when it <i>finished loading</i>, so books liked in the last few cards could reappear. The check now runs when the round starts.</li>
+      <li><b>“Finished it” forgot the book</b>, so read books could be suggested again. Finished books are now kept.</li>
+      <li><b>Rounds shrank</b> once repeats were removed (“1 of 7”). The app now asks for 15 books and keeps the first 10 new ones.</li>
+    </ul>
+    <p>A stress test (four rounds, fast swiping, every book liked) then gave 40 matches, zero repeats and full rounds of 10.</p>
+
+    <h3>three new features</h3>
+    <div class="decisions">
+      <div class="card"><h3>view full description</h3><p>Cards stay quick to judge with a two-sentence blurb; once a book is saved, its page can expand to the whole description.</p></div>
+      <div class="card"><h3>unmatch</h3><p>Removes a book, takes back its like, counts it as a pass, and never suggests it again. Changing your mind is a signal too, so it now teaches the taste profile.</p></div>
+      <div class="card"><h3>a finished shelf with your reviews</h3><p>A second tab lists every book you've read with the date, your ratings and notes, and a “how was it?” nudge for books you haven't reviewed. Finishing a book doesn't count against your taste; unmatching does.</p></div>
+    </div>
+    <div class="shots" style="margin-top:1rem">
+      <figure><img src="../assets/bookmate/full-description.jpg?v=1" alt="a saved book's page with its full description expanded, and finished it and unmatch buttons" loading="lazy" /><figcaption>full description, finished it and unmatch</figcaption></figure>
+      <figure><img src="../assets/bookmate/finished.jpg?v=1" alt="the finished tab with dates, a 5-star review and a how was it prompt" loading="lazy" /><figcaption>the finished shelf, with reviews</figcaption></figure>
+    </div>
 
     <h2>what i learned</h2>
     <ul>
@@ -167,6 +190,7 @@
       <li><b>Explainability is a feature.</b> “Because you liked…” turned a hidden algorithm into something readers can see, trust and react to.</li>
       <li><b>Test your own logic like a user would.</b> Playing a reader with a clear taste exposed a ranking flaw that looked fine in code.</li>
       <li><b>Polished isn't the same as designed.</b> The first redesign used every trendy pattern. Naming those patterns and replacing them with on-theme ones (a library card, a real shelf) gave BookMate a personality.</li>
+      <li><b>Launching is when the real bugs show up.</b> A repeat-books bug only appeared with fast, real swiping; reproducing it with a stress test found three causes, not one.</li>
       <li><b>Growth levers have costs.</b> A sign-up wall would help retention for real users but hurt the people most likely to see a portfolio project.</li>
     </ul>
 
@@ -175,6 +199,7 @@
       <li><b>Test with 5–8 real readers</b> over two sessions, tracking like rates, rounds per visit and return visits</li>
       <li><b>Match by meaning:</b> compare book descriptions with AI text embeddings, to fix books with thin topic tags</li>
       <li><b>“Readers like you also liked”</b>, once there are enough readers to learn from</li>
+      <li><b>Community reviews:</b> a page per book showing what other readers thought, and a live feed of what people are finishing and rating. Reviews would need moderation and a choice to keep them private.</li>
       <li><b>Real swipe gestures</b>: drag the card left or right</li>
     </ul>
 
