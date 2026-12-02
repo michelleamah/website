@@ -428,6 +428,7 @@ img { max-width: 100%; display: block; }
 .project-featured p { flex: none; }
 .featured-links { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; }
 .featured-links .btn { padding: 0.65rem 1.2rem; font-size: 0.9rem; }
+.featured-note { margin-top: 0.7rem; font-size: 0.85rem; color: var(--muted); font-style: italic; }
 
 /* tools row in experience cards */
 .exp-tools {
