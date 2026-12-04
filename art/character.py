@@ -152,7 +152,7 @@ _BACK_STREAKS = [
 # column 15, with a lit tip and a shadow beneath) -> upper lip -> a 1px mouth
 # notch -> chin -> jaw curving back to the neck.
 PROF_W = 21
-PROF_OX = 5
+PROF_OX = 6
 
 # Rows are (x0, chars) so a row cannot drift from miscounted dots, and every
 # feature sits on the same cell row as its counterpart in the front view:
@@ -218,18 +218,18 @@ _PROF_CLIP = [(9, 8), (9, 9)]
 # arcing out and down and tapering. Rows are (y, x0, length); x may sit
 # left of the head.
 _PONY = [
-    (4, 0, 3), (5, -1, 4), (6, -2, 4), (7, -2, 5), (8, -3, 5),
-    (9, -3, 5), (10, -3, 5), (11, -3, 5), (12, -3, 5), (13, -3, 5),
-    (14, -4, 5), (15, -4, 5), (16, -4, 5), (17, -4, 4), (18, -4, 4),
-    (19, -4, 4), (20, -3, 4), (21, -2, 3), (22, -1, 2),
+    (3, 1, 3), (4, 0, 4), (5, -1, 5), (6, -2, 5), (7, -3, 6),
+    (8, -4, 7), (9, -4, 7), (10, -5, 8), (11, -5, 8), (12, -5, 6),
+    (13, -5, 6), (14, -5, 6), (15, -5, 5), (16, -4, 5), (17, -4, 4),
+    (18, -4, 4), (19, -3, 4), (20, -2, 3), (21, -1, 2),
 ]
 _PONY_HI = [
-    (6, -1), (7, -1), (8, -2), (9, -2), (10, -2), (11, -2), (12, -2),
-    (13, -2), (14, -3), (15, -3), (16, -3), (17, -3), (18, -3),
-    (19, -3), (20, -2), (21, -1),
-    (10, 0), (11, 0), (12, 0), (16, -1), (17, -1), (18, -1),
+    (5, 0), (6, -1), (7, -2), (8, -3), (9, -3), (10, -4), (11, -4),
+    (12, -4), (13, -4), (14, -4), (15, -4), (16, -3), (17, -3),
+    (18, -3), (19, -2),
+    (9, -1), (10, -1), (11, -1), (12, -2), (13, -2), (14, -2),
 ]
-_PONY_TIE = [(4, 2), (4, 3), (5, 2)]
+_PONY_TIE = [(3, 1), (3, 2), (3, 3), (4, 1), (4, 3)]
 
 
 def _check():
@@ -330,9 +330,6 @@ def _profile_head(s, version, dy=0, blink=False, sway=0):
             s.put(ox + x - (sway if y >= 7 else 0), oy + y, 'hair3')
         for y, x in _PONY_TIE:
             s.put(ox + x, oy + y, 'hair1')
-        for y in range(8, 13):           # a dark seam, so the tail reads as
-            s.put(ox + 1, y + oy, 'hair1')   # its own shape behind the skull
-            s.put(ox + 2, y + oy, 'hair1')
 
     for i, (y, x) in enumerate(_PROF_CLIP):
         s.put(ox + x, oy + y, 'rose4' if i else 'rose3')
