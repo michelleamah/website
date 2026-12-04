@@ -8,7 +8,8 @@ import zlib
 import struct
 
 # ---------------------------------------------------------------- palette
-# 32 colours, grouped as shadow -> base -> highlight ramps.
+# 34 colours, grouped as shadow -> base -> highlight ramps.
+# (32 approved, plus a 4th skin tone and a dedicated blush.)
 PALETTE = {
     'ink':    '#0c0a16',   # outlines, deepest shadow
     'paper':  '#f4f0ff',   # hover outline, brightest text
@@ -37,15 +38,17 @@ PALETTE = {
     'warm3':  '#d99a46',
     'warm4':  '#ffe2a3',
 
-    'skin1':  '#a66b48',   # warm sand skin
-    'skin2':  '#d19b70',
-    'skin3':  '#f0c79b',
+    'skin0':  '#a87454',   # skin: darkest -> highlight
+    'skin1':  '#d29c74',
+    'skin2':  '#efc29a',
+    'skin3':  '#fbe0c4',
+    'blush':  '#e8a0a0',
 
     'hair1':  '#2b1a1a',   # dark brown hair
     'hair2':  '#4d3029',
     'hair3':  '#71493a',
 
-    'cat1':   '#cbbdb0',   # shaded-cream cat coat
+    'cat1':   '#a89384',   # shaded-cream cat coat
     'cat2':   '#ece0d2',
     'cat3':   '#fdf6ec',
 
