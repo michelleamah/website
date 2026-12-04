@@ -174,14 +174,13 @@ _PROF_HEAD = [
     (3,  '22222222sseeesS'),            # 13 the skull curves in behind
     (4,  '2222222sseeesS'),             # 14
     (5,  '222222sshhhsS'),              # 15 lower lid
-    (6,  '22222sssssssS'),              # 16 nose leaves the cheek line
-    (7,  '2222sbbsssssS'),              # 17 nose tip, blush low on the cheek
-    (8,  '222ssssshhh'),                # 18 shadow under it, and no mouth
-    (9,  '22sssssh'),                   # 19 chin, just under the nose
-    (9,  '22hhhhh'),                    # 20 jaw curves back
-    (9,  '22hhhh'),                     # 21 nape
-    (11, 'ssshh'),                      # 22 neck: short and wide
-    (11, 'ssshh'),                      # 23
+    (6,  '22222sssssssS'),              # 16 a small nose, 1px proud
+    (7,  '2222sbbssshh'),               # 17 shadow under it, blush, no mouth
+    (8,  '222ssssh'),                   # 18 chin, close under the nose
+    (9,  '22hhhh'),                     # 19 jaw curves back
+    (10, '2hhh'),                       # 20 nape
+    (11, 'ssshh'),                      # 21 neck: short and wide
+    (11, 'ssshh'),                      # 22
 ]
 
 _PROF_A = _PROF_HEAD
@@ -222,7 +221,7 @@ _PONY = [
     (4, 0, 3), (5, -1, 4), (6, -2, 4), (7, -2, 5), (8, -3, 5),
     (9, -3, 5), (10, -3, 5), (11, -3, 5), (12, -3, 5), (13, -3, 5),
     (14, -4, 5), (15, -4, 5), (16, -4, 5), (17, -4, 4), (18, -4, 4),
-    (19, -4, 4), (20, -3, 4), (21, -2, 4), (22, -1, 3), (23, 0, 2),
+    (19, -4, 4), (20, -3, 4), (21, -2, 3), (22, -1, 2),
 ]
 _PONY_HI = [
     (6, -1), (7, -1), (8, -2), (9, -2), (10, -2), (11, -2), (12, -2),
@@ -287,7 +286,7 @@ def _light_hair(s, dy):
 
 
 def _profile_head(s, version, dy=0, blink=False, sway=0):
-    ox, oy = PROF_OX, 2 + dy
+    ox, oy = PROF_OX, 3 + dy
     if version == 'A':                       # loose hair, behind everything
         for y, x0, ln in _HAIR_DOWN:
             lag = sway if y >= 20 else 0
