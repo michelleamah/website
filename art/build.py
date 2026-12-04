@@ -18,7 +18,7 @@ import cat                           # noqa: E402
 OUT = os.path.normpath(os.path.join(HERE, '..', 'assets', 'pixel'))
 SWEATERS = ('blue', 'pink')
 HAIRS = (('B', ''), ('A', '-down'))
-BAGS = ('tan', 'cream', 'rose')
+BAGS = ('tan', 'rust', 'cream', 'rose')
 
 
 def build():
@@ -109,7 +109,7 @@ def preview_html():
          '&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">',
          '<style>%s\n%s</style></head><body><div class="inner">'
          % (CSS, _anim_css()),
-         '<p class="sup">STAGE 2 &middot; REVISION 2</p>',
+         '<p class="sup">STAGE 2 &middot; PONYTAIL IN ALL FOUR VIEWS</p>',
          '<h1>Side views, bag, cat and portraits</h1>',
          '<p class="hint">A compact profile with a high ponytail. Every '
          'feature sits on the same row as its counterpart in the front view '
@@ -148,9 +148,10 @@ def preview_html():
         p.append('</div></div>')
 
     # ---- bag options
-    p.append('<h2>2 &middot; The bag &mdash; three palettes</h2>')
+    p.append('<h2>2 &middot; The bag &mdash; four palettes</h2>')
     p.append('<p class="hint">A small crossbody bag held at the hip, with the '
-             'strap crossing the body. It swings one frame behind the walk.</p>')
+             'strap crossing the body. It swings one frame behind the walk. '
+             '<code>rust</code> is the terracotta option.</p>')
     p.append('<div class="card"><div class="strip">')
     for b in BAGS:
         src = '../assets/pixel/bag-%s.png' % b

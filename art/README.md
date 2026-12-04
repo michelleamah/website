@@ -8,7 +8,7 @@ Writes the sheets to `../assets/pixel/` and regenerates `preview.html`.
 
 ## Files
 
-- `pixel.py` - the 34-colour palette, a `Surface` of palette-colour names,
+- `pixel.py` - the 36-colour palette, a `Surface` of palette-colour names,
   and an RGBA8 PNG writer with whole-number nearest-neighbour scaling.
 - `character.py` - Michelle. 32x48 cells, 5 columns (idle + a 4-frame walk)
   by 4 rows (down, up, left, right), plus a 128x128 portrait sheet with
@@ -33,6 +33,11 @@ row cannot silently drift from a miscounted dot. `sym(outer, mid)` does the
 same job for the symmetric front and back grids. `_check()` runs at import
 and fails loudly on a bad row.
 
+The ponytail now appears in every view: gathered at the nape and hanging
+down the back in the up view, trailing behind the skull in the profile, and
+just peeking past each shoulder from the front. A small bow sits in the hair
+above her left ear.
+
 Arms, legs and the bag are generated, so the walk cycle stays consistent
-across all four views. The bag comes in three palettes (`tan`, `cream`,
-`rose`) and swings one frame behind the body, as does the ponytail.
+across all four views. The bag comes in four palettes (`tan`, `rust`,
+`cream`, `rose`) and swings one frame behind the body, as does the ponytail.

@@ -30,12 +30,13 @@ BAGS = {
     'tan':   ('warm1', 'warm2', 'warm3', 'warm4'),
     'cream': ('cat1', 'cat2', 'cat3', 'cyan3'),
     'rose':  ('rose1', 'rose2', 'rose3', 'warm4'),
+    'rust':  ('warm1', 'rust', 'warm3', 'warm4'),
 }
 
 INK = {
     '.': None, '1': 'hair1', '2': 'hair2', '3': 'hair3',
     'd': 'skin0', 'h': 'skin1', 's': 'skin2', 'S': 'skin3',
-    'e': 'hair1', 'w': 'paper', 'm': 'hair1', 'b': 'blush',
+    'e': 'eye', 'w': 'paper', 'm': 'eye', 'b': 'blush',
     'k': 'rose4',
 }
 
@@ -79,18 +80,16 @@ _F = [
     (23, sym('2233333')),
     (24, sym('2233322', 'ssss')),            # neck
     (25, sym('223332', 'shhhhs')),
-    (26, sym('2233', '.' * 12)),             # hair past the shoulders,
-    (27, sym('2233', '.' * 12)),             # in three wave clumps
-    (28, sym('223', '.' * 12)),
-    (29, sym('223', '.' * 12)),
-    (30, sym('2233', '.' * 12)),
-    (31, sym('223', '.' * 12)),
-    (32, sym('22', '.' * 12)),
-    (33, sym('22', '.' * 8)),
+    (26, sym('22', '.' * 14)),               # the ponytail just peeks out
+    (27, sym('22', '.' * 14)),               # behind each shoulder
+    (28, sym('22', '.' * 12)),
+    (29, sym('22', '.' * 12)),
+    (30, sym('2', '.' * 12)),
 ]
 
 # The clip sits in the hair above the ear, on her left as we look at her.
-_FRONT_CLIP = [(8, 8), (8, 9)]
+_FRONT_BOW = [(8, 8, 'rose3'), (8, 9, 'rose4'), (8, 10, 'rose3'),
+              (7, 9, 'rose4'), (9, 9, 'rose3')]
 
 # ---------------------------------------------------------------- back
 # No face. A part line at the crown, three clumps with highlight streaks,
@@ -113,21 +112,23 @@ _B = [
     (16, sym('2' * 10)),
     (17, sym('2' * 10)),
     (18, sym('2' * 10)),
-    (19, sym('2' * 10)),
-    (20, sym('2' * 10)),
-    (21, sym('2' * 9)),
-    (22, sym('2' * 8)),
-    (23, sym('2' * 7)),
-    (24, sym('2' * 8)),                      # falls past the shoulders
-    (25, sym('2' * 8)),
-    (26, sym('2' * 10)),                     # three wave clumps
-    (27, sym('2' * 10)),
-    (28, sym('2' * 9)),
-    (29, sym('2' * 9)),
-    (30, sym('2' * 10)),                     # ends curl outward
-    (31, sym('2' * 9)),
-    (32, sym('2' * 8)),
-    (33, sym('2' * 6)),
+    (19, sym('2' * 9)),                      # the back of the head rounds
+    (20, sym('2' * 8)),                      # off and gathers at the nape
+    (21, sym('2' * 7)),
+    (22, sym('2' * 6)),
+    (23, sym('2' * 5)),
+    (24, sym('2' * 4)),
+    (25, sym('2' * 4)),
+    (26, sym('2' * 4)),                      # the ponytail, hanging
+    (27, sym('2' * 5)),                      # fullest in the middle
+    (28, sym('2' * 5)),
+    (29, sym('2' * 5)),
+    (30, sym('2' * 4)),
+    (31, sym('2' * 4)),
+    (32, sym('2' * 3)),
+    (33, sym('2' * 3)),
+    (34, sym('2' * 2)),
+    (35, sym('2' * 2)),
 ]
 
 # Where the highlight streaks sit on the back of the head, as (row, offset
@@ -139,9 +140,8 @@ _BACK_STREAKS = [
     (10, 5), (11, 5), (12, 6), (13, 6), (14, 6),
     (17, -5), (18, -5), (19, -6), (20, -6),
     (17, 4), (18, 4), (19, 5), (20, 5),
-    (26, -6), (27, -6), (28, -5), (29, -5),
-    (26, 2), (27, 2), (28, 3), (29, 3),
-    (26, 6), (27, 7), (28, 6), (29, 6),
+    (26, -2), (27, -2), (28, -3), (29, -3),
+    (31, -2), (32, -1), (33, -1),
 ]
 
 # ---------------------------------------------------------------- profile
@@ -349,15 +349,20 @@ def _head(s, facing, dy=0, blink=False, version='A', sway=0):
         _profile_head(s, version, dy, blink, sway)
         return
     for row, content in GRIDS[facing]:
+        # Seen from behind, the ponytail swings a frame behind the body.
+        lag = sway if (facing == 'up' and row >= 26) else 0
         for x, ch in enumerate(C(content)):
             if blink and ch in 'ew':
                 ch = 's'
-            s.put(x, row + dy, INK[ch])
+            s.put(x + lag, row + dy, INK[ch])
     if facing == 'up':
         _light_hair(s, dy)
+        for x in range(12, 20):              # the elastic at the nape
+            s.put(x, 24 + dy, 'hair1')
+            s.put(x, 25 + dy, 'hair1' if x in (12, 19) else s.at(x, 25 + dy))
     if facing == 'down':
-        for y, x in _FRONT_CLIP:
-            s.put(x, y + dy, 'rose4')
+        for y, x, c in _FRONT_BOW:
+            s.put(x, y + dy, c)
     if blink and facing == 'down':
         for x, ch in enumerate(C(_F[14][1])):
             if ch == 'e':
