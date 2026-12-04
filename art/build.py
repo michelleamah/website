@@ -17,23 +17,28 @@ import cat                           # noqa: E402
 
 OUT = os.path.normpath(os.path.join(HERE, '..', 'assets', 'pixel'))
 SWEATERS = ('blue', 'pink')
-CAT = 'A'                            # the variation Michelle picked
+HAIRS = (('B', ''), ('A', '-down'))
+BAGS = ('tan', 'cream', 'rose')
 
 
 def build():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
     made = []
+
+    def put(name, surf):
+        p = os.path.join(OUT, name)
+        write_png(p, surf)
+        made.append(p)
+
     for sw in SWEATERS:
-        p = os.path.join(OUT, 'michelle-%s.png' % sw)
-        write_png(p, character.walk_sheet(sw))
-        made.append(p)
-        p = os.path.join(OUT, 'portrait-%s.png' % sw)
-        write_png(p, character.portrait_sheet(sw))
-        made.append(p)
-    p = os.path.join(OUT, 'cat.png')
-    write_png(p, cat.sheet(CAT))
-    made.append(p)
+        for v, suffix in HAIRS:
+            put('michelle-%s%s.png' % (sw, suffix),
+                character.walk_sheet(sw, version=v, bag='tan'))
+        put('portrait-%s.png' % sw, character.portrait_sheet(sw))
+    for b in BAGS:
+        put('bag-%s.png' % b, character.walk_sheet('blue', version='B', bag=b))
+    put('cat.png', cat.sheet('A'))
     return made
 
 
@@ -46,7 +51,7 @@ CSS = """
 *{box-sizing:border-box}
 body{margin:0;background:#1a1430;color:#f4f0ff;padding:36px 16px 64px;
   font-family:"Quicksand",system-ui,sans-serif}
-.inner{max-width:1040px;margin:0 auto}
+.inner{max-width:1100px;margin:0 auto}
 h1,h2,h3,.px{font-family:"Silkscreen",ui-monospace,monospace;letter-spacing:.03em}
 h1{font-size:26px;color:#ffe2a3;margin:0 0 6px}
 .sup{font-family:"Silkscreen",monospace;font-size:10px;color:#35a8c4;
@@ -85,6 +90,15 @@ def _anim_css():
     return '\n'.join(out)
 
 
+def _still(src, row, scale, label, w=CW, h=CH):
+    return ('<div class="cell"><div class="pen" style="width:%dpx;height:%dpx">'
+            '<div class="spr" style="width:%dpx;height:%dpx;'
+            'background-image:url(%s);background-position:0 %dpx;'
+            'transform:scale(%d)"></div></div><span>%s</span></div>'
+            % (w * scale + 20, h * scale + 20, w, h, src, -row * h,
+               scale, label))
+
+
 def preview_html():
     p = ['<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
          '<meta name="viewport" content="width=device-width,initial-scale=1">',
@@ -95,57 +109,64 @@ def preview_html():
          '&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">',
          '<style>%s\n%s</style></head><body><div class="inner">'
          % (CSS, _anim_css()),
-         '<p class="sup">STAGE 2 &middot; REVISED TO YOUR SPEC</p>',
-         '<h1>Sprite preview</h1>',
-         '<p class="hint">Cells are %d&times;%d &mdash; what 3&times;4 eyes set one '
-         'eye-width apart need to stay readable. Front, back and profile are three '
-         'separate drawings, not one head reused. Walk cycles run live.</p>'
-         % (CW, CH)]
+         '<p class="sup">STAGE 2 &middot; REVISION 2</p>',
+         '<h1>Side views, bag, cat and portraits</h1>',
+         '<p class="hint">A compact profile with a high ponytail. Every '
+         'feature sits on the same row as its counterpart in the front view '
+         '&mdash; brow 12, eyes 13&ndash;14, nose 17&ndash;18, mouth 20, '
+         'chin 21 &mdash; so the three views are the same person. Front and '
+         'back are untouched.</p>']
 
-    for sw in SWEATERS:
-        src = '../assets/pixel/michelle-%s.png' % sw
+    # ---- side views, A vs B
+    p.append('<h2>1 &middot; Side view &mdash; redrawn</h2>')
+    for v, suffix, name in (('B', '', 'B &mdash; high ponytail'),
+                            ('A', '-down', 'A &mdash; hair down')):
+        src = '../assets/pixel/michelle-blue%s.png' % suffix
         p.append('<div class="card"><h2 style="border:0;margin:0;padding:0">'
-                 '%s sweater</h2>' % sw.title())
-        p.append('<span class="lbl">ALL FOUR DIRECTIONS AT 8&times; &middot; '
-                 'SAME PERSON?</span><div class="strip">')
-        for r, name in enumerate(ROWS):
-            p.append('<div class="cell"><div class="pen" style="width:%dpx;height:%dpx">'
-                     '<div class="spr" style="width:%dpx;height:%dpx;'
-                     'background-image:url(%s);background-position:0 %dpx;'
-                     'transform:scale(8)"></div></div><span>%s</span></div>'
-                     % (CW * 8 + 20, CH * 8 + 20, CW, CH, src, -r * CH, name))
-        p.append('</div>')
-
-        p.append('<span class="lbl">WALKING</span><div class="strip">')
-        for name in ROWS:
-            p.append('<div class="cell"><div class="pen" style="width:%dpx;height:%dpx">'
-                     '<div class="spr" style="width:%dpx;height:%dpx;'
-                     'background-image:url(%s);transform:scale(6);'
+                 '%s</h2>' % name)
+        p.append('<span class="lbl">LEFT AND RIGHT AT 8&times;</span>'
+                 '<div class="strip">')
+        for r in (2, 3):
+            p.append(_still(src, r, 8, ROWS[r]))
+        p.append('</div><span class="lbl">AT 1&times; AND 4&times;</span>'
+                 '<div class="strip">')
+        for r in (2, 3):
+            p.append(_still(src, r, 1, ROWS[r]))
+            p.append(_still(src, r, 4, ROWS[r]))
+        p.append('</div><span class="lbl">WALKING</span><div class="strip">')
+        for r, nm in ((2, 'left'), (3, 'right')):
+            p.append('<div class="cell"><div class="pen" style="width:%dpx;'
+                     'height:%dpx"><div class="spr" style="width:%dpx;'
+                     'height:%dpx;background-image:url(%s);transform:scale(6);'
                      'animation:walk-%s .64s steps(4) infinite"></div></div>'
                      '<span>%s</span></div>'
-                     % (CW * 6 + 20, CH * 6 + 20, CW, CH, src, name, name))
-        p.append('</div>')
-
-        p.append('<span class="lbl">SHEET AT 1&times;</span>')
-        p.append('<div class="sheet"><img src="%s" width="%d" height="%d" alt=""></div>'
-                 % (src, CW * 5, CH * 4))
-
-        ps = '../assets/pixel/portrait-%s.png' % sw
-        p.append('<span class="lbl">PORTRAIT %d&times;%d &middot; HAND-BUILT</span>'
-                 % (P, P))
-        p.append('<div class="strip">')
-        for i, e in enumerate(('neutral', 'smile', 'happy')):
-            p.append('<div class="cell"><div class="pen" style="width:%dpx;height:%dpx">'
-                     '<div class="spr" style="width:%dpx;height:%dpx;'
-                     'background-image:url(%s);background-position:%dpx 0">'
-                     '</div></div><span>%s</span></div>'
-                     % (P + 20, P + 20, P, P, ps, -P * i, e))
+                     % (CW * 6 + 20, CH * 6 + 20, CW, CH, src, nm, nm))
+        p.append('</div><span class="lbl">ALL FOUR DIRECTIONS</span>'
+                 '<div class="strip">')
+        for r, nm in enumerate(ROWS):
+            p.append(_still(src, r, 5, nm))
         p.append('</div></div>')
 
+    # ---- bag options
+    p.append('<h2>2 &middot; The bag &mdash; three palettes</h2>')
+    p.append('<p class="hint">A small crossbody bag held at the hip, with the '
+             'strap crossing the body. It swings one frame behind the walk.</p>')
+    p.append('<div class="card"><div class="strip">')
+    for b in BAGS:
+        src = '../assets/pixel/bag-%s.png' % b
+        p.append(_still(src, 0, 8, b))
+        p.append(_still(src, 3, 8, b + ' / side'))
+    p.append('</div><span class="lbl">AT 1&times;</span><div class="strip">')
+    for b in BAGS:
+        src = '../assets/pixel/bag-%s.png' % b
+        p.append(_still(src, 0, 1, b))
+        p.append(_still(src, 1, 1, b + ' / back'))
+    p.append('</div></div>')
+
+    # ---- cat
     src = '../assets/pixel/cat.png'
-    p.append('<h2>The cat &mdash; variation A, wider tipping</h2>')
-    p.append('<p class="hint">Shell-chinchilla coat with the darkest step widened to '
-             '#A89384, so the tipping over the crown, back and tail actually reads.</p>')
+    p.append('<h2>3 &middot; The cat &mdash; reverted</h2>')
+    p.append('<p class="hint">Back to the earlier, slimmer design.</p>')
     p.append('<div class="card"><span class="lbl">EVERY POSE AT 6&times;</span>'
              '<div class="strip">')
     for i, lab in enumerate(cat.LABELS):
@@ -154,14 +175,47 @@ def preview_html():
                  'background-position:%dpx 0;transform:scale(6)"></div></div>'
                  '<span>%s</span></div>'
                  % (KW * 6 + 20, KH * 6 + 20, KW, KH, src, -KW * i, lab))
-    p.append('</div><span class="lbl">LIVE</span><div class="strip">')
-    for name, anim in (('idle', 'catsit 1.8s steps(2)'), ('walk', 'catwalk .6s steps(4)')):
+    p.append('</div><span class="lbl">SHEET AT 1&times;</span>')
+    p.append('<div class="sheet"><img src="%s" width="%d" height="%d" alt="">'
+             '</div>' % (src, KW * len(cat.LABELS), KH))
+    p.append('<span class="lbl">LIVE</span><div class="strip">')
+    for name, anim in (('idle', 'catsit 1.8s steps(2)'),
+                       ('walk', 'catwalk .6s steps(4)')):
         p.append('<div class="cell"><div class="pen" style="width:%dpx;height:%dpx">'
                  '<div class="spr" style="width:%dpx;height:%dpx;background-image:url(%s);'
                  'transform:scale(8);animation:%s infinite"></div></div>'
                  '<span>%s</span></div>'
                  % (KW * 8 + 20, KH * 8 + 20, KW, KH, src, anim, name))
     p.append('</div></div>')
+
+    # ---- portraits
+    p.append('<h2>4 &middot; Portraits</h2>')
+    p.append('<p class="hint">The happy mouth has moved up to a third of the '
+             'way from nose to chin, the closed eyes are clearer arcs, the '
+             'nose has a lit bridge and a shadow under the tip, and the clip '
+             'is in the hair.</p>')
+    for sw in SWEATERS:
+        ps = '../assets/pixel/portrait-%s.png' % sw
+        p.append('<div class="card"><span class="lbl">%s SWEATER</span>'
+                 '<div class="strip">' % sw.upper())
+        for i, e in enumerate(('neutral', 'smile', 'happy')):
+            p.append('<div class="cell"><div class="pen" style="width:%dpx;'
+                     'height:%dpx"><div class="spr" style="width:%dpx;'
+                     'height:%dpx;background-image:url(%s);'
+                     'background-position:%dpx 0"></div></div><span>%s</span>'
+                     '</div>' % (P + 20, P + 20, P, P, ps, -P * i, e))
+        p.append('</div></div>')
+
+    # ---- full sheets
+    p.append('<h2>5 &middot; Full sheets at 1&times;</h2><div class="card">')
+    for sw in SWEATERS:
+        for v, suffix in HAIRS:
+            src = '../assets/pixel/michelle-%s%s.png' % (sw, suffix)
+            p.append('<span class="lbl">%s &middot; HAIR %s</span>'
+                     % (sw.upper(), v))
+            p.append('<div class="sheet"><img src="%s" width="%d" height="%d" '
+                     'alt=""></div>' % (src, CW * 5, CH * 4))
+    p.append('</div>')
 
     p.append('</div></body></html>')
     return '\n'.join(p)

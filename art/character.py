@@ -4,14 +4,15 @@ Each direction is its own drawing - front, back and profile are not the same
 head reused. Cells are 32x48, which is what 3x4 eyes set one eye-width apart
 need in order to stay readable.
 
-Heads and torsos are hand-authored grids; arms and legs are generated so the
-walk cycle stays consistent across all four views.
+The profile comes in two hair versions: A (hair down) and B (high ponytail).
+Both share the same face, so they read as the same person.
 
 Grid legend
     .  transparent      s  skin base        e  eye
     1  hair shadow      S  skin highlight   w  eye highlight
     2  hair base        h  skin shadow      m  mouth
     3  hair highlight   d  skin darkest     b  blush
+                        k  hair clip
 """
 
 from pixel import Surface
@@ -24,10 +25,18 @@ SWEATERS = {                      # (shadow, base, highlight)
     'pink': ('rose1', 'rose2', 'rose3'),
 }
 
+# Three bag palettes: (shadow, base, highlight, accent).
+BAGS = {
+    'tan':   ('warm1', 'warm2', 'warm3', 'warm4'),
+    'cream': ('cat1', 'cat2', 'cat3', 'cyan3'),
+    'rose':  ('rose1', 'rose2', 'rose3', 'warm4'),
+}
+
 INK = {
     '.': None, '1': 'hair1', '2': 'hair2', '3': 'hair3',
     'd': 'skin0', 'h': 'skin1', 's': 'skin2', 'S': 'skin3',
     'e': 'hair1', 'w': 'paper', 'm': 'hair1', 'b': 'blush',
+    'k': 'rose4',
 }
 
 
@@ -79,6 +88,9 @@ _F = [
     (32, sym('22', '.' * 12)),
     (33, sym('22', '.' * 8)),
 ]
+
+# The clip sits in the hair above the ear, on her left as we look at her.
+_FRONT_CLIP = [(8, 8), (8, 9)]
 
 # ---------------------------------------------------------------- back
 # No face. A part line at the crown, three clumps with highlight streaks,
@@ -133,42 +145,89 @@ _BACK_STREAKS = [
 ]
 
 # ---------------------------------------------------------------- profile
-# A true side view: nose bump, one eye near the front edge, chin and jaw,
-# the fringe crossing the forehead, hair falling behind the shoulder.
-_S = [
-    '......2222......',
-    '....22333322....',
-    '...2233333322...',
-    '..223333333322..',
-    '..22333333333s..',
-    '..2233333333ss..',
-    '..223333333sss..',
-    '..22333333ssssS.',
-    '..2233332sssssS.',
-    '..223333s11sssS.',   # brow
-    '..223332sweessh.',   # eye near the front edge
-    '..22333sseeesshh',   # nose bump pushes out
-    '..22333sseeesshh',
-    '..22333ssssssshh',
-    '..22333ssbbssshh',   # blush
-    '..223333sssmmhh.',   # mouth
-    '..2233333ssshhh.',
-    '..22333333hhhh..',   # jaw
-    '..223333333hh...',
-    '..2233333333....',   # chin
-    '..2233333hh.....',   # neck
-    '..22333333......',
-    '..223333332.....',
-    '..22333333......',
-    '..2233333.......',
-    '..223333........',
-    '..22333.........',
-    '...2233.........',
-    '....223.........',
-    '.....22.........',
-    '......2.........',
-    '................',
+# Rows are (x0, chars) so a row cannot drift from miscounted dots. The face
+# faces right: hair mass at the back (low columns), nose at column 17.
+#
+# The profile steps forehead -> brow dip -> nose (2px past the cheek line at
+# column 15, with a lit tip and a shadow beneath) -> upper lip -> a 1px mouth
+# notch -> chin -> jaw curving back to the neck.
+PROF_W = 21
+PROF_OX = 5
+
+# Rows are (x0, chars) so a row cannot drift from miscounted dots, and every
+# feature sits on the same cell row as its counterpart in the front view:
+# brow 12, eyes 13-14, nose 17-18, mouth 20, chin 21, neck 24-25.
+_PROF_HEAD = [
+    (5,  '2222222'),                    # 0  crown
+    (3,  '22222222222'),                # 1
+    (2,  '2222222222222'),              # 2
+    (1,  '222222222222222'),            # 3
+    (1,  '2222222222222222'),           # 4
+    (1,  '22222222222222222'),          # 5  fringe sweeps forward
+    (1,  '22222222222222222'),          # 6
+    (1,  '2222222222222ssSS'),          # 7  forehead appears
+    (1,  '222222222222sssSS'),          # 8
+    (1,  '22222222222s11sSS'),          # 9  brow
+    (1,  '2222222222sssssss'),          # 10 skin between brow and eye
+    (1,  '2222222222sswessS'),          # 11 eye, one white dot
+    (1,  '2222222222sseessS'),          # 12
+    (1,  '2222222222sshhssS'),          # 13 lower lid
+    (1,  '2222222222sssssss'),          # 14 cheek
+    (2,  '222222222sssssssS'),          # 15 nose leaves the cheek line
+    (3,  '22222222ssssssssS'),          # 16 nose tip, 2px proud and lit
+    (4,  '2222222sbbsshh'),             # 17 blush low, shadow under the nose
+    (5,  '222222ssssmh'),               # 18 1px mouth notch
+    (6,  '22222ssssh'),                 # 19 chin, just under the mouth
+    (6,  '222222hhhh'),                 # 20 jaw curves back
+    (7,  '22222hhh'),                   # 21 nape
+    (11, 'ssshh'),                      # 22 neck: short and wide
+    (11, 'ssshh'),                      # 23
 ]
+
+_PROF_A = _PROF_HEAD
+_PROF_B = _PROF_HEAD
+
+# Version A only: the loose hair falling behind the shoulder, as (y, x0, len).
+_HAIR_DOWN = [
+    (15, 1, 10), (16, 1, 11), (17, 1, 11), (18, 1, 12), (19, 1, 12),
+    (20, 1, 11), (21, 1, 11), (22, 1, 12), (23, 1, 13), (24, 1, 13),
+    (25, 1, 12), (26, 1, 12), (27, 1, 13), (28, 1, 12), (29, 1, 11),
+    (30, 2, 10), (31, 3, 8), (32, 4, 6),
+]
+_HAIR_DOWN_HI = [
+    (17, 3), (18, 3), (19, 4), (20, 4),
+    (23, 3), (24, 3), (25, 4), (26, 4),
+    (26, 9), (27, 9), (28, 10), (29, 10),
+]
+
+# Strand highlights, strand separations and the clip, placed by hand.
+_PROF_HI = [
+    (1, 5), (1, 6), (1, 7), (1, 8), (1, 9),         # bright stroke on top
+    (2, 4), (2, 5), (2, 10), (2, 11),
+    (3, 11), (3, 12),
+    (4, 12), (4, 13), (5, 13), (5, 14),             # front strand of fringe
+    (6, 13), (6, 14), (7, 12), (7, 13),
+    (8, 10), (8, 11),                               # lit edge under the fringe
+    (4, 5), (5, 5), (6, 6), (7, 6), (8, 6),         # mid strand
+]
+_PROF_LO = [
+    (4, 11), (5, 12), (6, 12), (7, 14),             # strand separation
+]
+_PROF_CLIP = [(9, 8), (9, 9)]
+
+# The high ponytail: a small elastic at the back of the head, the tail
+# arcing out and down and tapering. Rows are (y, x0, length); x may sit
+# left of the head.
+_PONY = [
+    (4, 0, 3), (5, -1, 4), (6, -2, 4), (7, -2, 5), (8, -3, 5),
+    (9, -3, 5), (10, -3, 5), (11, -3, 5), (12, -3, 5), (13, -3, 5),
+    (14, -3, 5), (15, -3, 4), (16, -3, 4), (17, -2, 3), (18, -2, 3),
+    (19, -1, 2), (20, 0, 2), (21, 1, 1),
+]
+_PONY_HI = [(6, -1), (7, -1), (8, -2), (9, -2), (10, -2), (11, -2),
+            (12, -2), (13, -2), (14, -2), (15, -2), (16, -2),
+            (10, 0), (11, 0), (12, 0), (17, -1), (18, -1)]
+_PONY_TIE = [(4, 2), (4, 3), (5, 2)]
 
 
 def _check():
@@ -180,15 +239,18 @@ def _check():
             if len(content) % 2:
                 raise ValueError('%s row %d has odd width %d, so it cannot be '
                                  'symmetric' % (n, row, len(content)))
-    for i, r in enumerate(_S):
-        if len(r) != 16:
-            raise ValueError('profile row %d is %d wide, expected 16: %r'
-                             % (i, len(r), r))
+    for n, g in (('profile A', _PROF_A), ('profile B', _PROF_B)):
+        for i, (x0, chars) in enumerate(g):
+            if x0 < 0 or x0 + len(chars) > PROF_W:
+                raise ValueError('%s row %d runs %d..%d, outside 0..%d'
+                                 % (n, i, x0, x0 + len(chars), PROF_W))
 
 
 _check()
 
 GRIDS = {'down': _F, 'up': _B}
+PROFILES = {'A': _PROF_A, 'B': _PROF_B}
+HAIR = {'hair1', 'hair2', 'hair3'}
 
 
 def _light_hair(s, dy):
@@ -199,7 +261,7 @@ def _light_hair(s, dy):
     earlier version of this looked like.
     """
     for y in range(s.h):
-        run = [x for x in range(s.w) if s.at(x, y) in ('hair1', 'hair2', 'hair3')]
+        run = [x for x in range(s.w) if s.at(x, y) in HAIR]
         if not run:
             continue
         for k in range(2):                       # lit edge
@@ -221,18 +283,65 @@ def _light_hair(s, dy):
             s.put(x, row + dy, 'hair3')
 
 
-def _head(s, facing, dy=0, blink=False):
+def _profile_head(s, version, dy=0, blink=False, sway=0):
+    ox, oy = PROF_OX, 2 + dy
+    if version == 'A':                       # loose hair, behind everything
+        for y, x0, ln in _HAIR_DOWN:
+            lag = sway if y >= 20 else 0
+            for i in range(ln):
+                s.put(ox + x0 + i + lag, oy + y, 'hair2')
+        for y, x in _HAIR_DOWN_HI:
+            s.put(ox + x + (sway if y >= 20 else 0), oy + y, 'hair3')
+
+    for y, (x0, chars) in enumerate(_PROF_HEAD):
+        for i, ch in enumerate(chars):
+            if blink and ch in 'ew':
+                ch = 's'
+            s.put(ox + x0 + i, oy + y, INK[ch])
+
+    # Back edge into shadow, so the hair mass reads as rounded.
+    for y in range(s.h):
+        run = [x for x in range(s.w) if s.at(x, y) in HAIR]
+        if run:
+            s.put(run[0], y, 'hair1')
+            if run[0] + 1 <= run[-1]:
+                s.put(run[0] + 1, y, 'hair1')
+
+    for y, x in _PROF_HI:
+        if s.at(ox + x, oy + y) in HAIR:
+            s.put(ox + x, oy + y, 'hair3')
+    for y, x in _PROF_LO:
+        if s.at(ox + x, oy + y) in HAIR:
+            s.put(ox + x, oy + y, 'hair1')
+
+    if version == 'B':
+        # The ponytail goes on last, so it sits clearly behind the skull
+        # rather than merging into it.
+        for y, x0, ln in _PONY:
+            lag = sway if y >= 7 else 0
+            for i in range(ln):
+                s.put(ox + x0 + i - lag, oy + y, 'hair2')
+        for y, x0, ln in _PONY:              # outer edge only, so the tail
+            lag = sway if y >= 7 else 0      # does not seam against the skull
+            s.put(ox + x0 - lag, oy + y, 'hair1')
+        for y, x in _PONY_HI:
+            s.put(ox + x - (sway if y >= 7 else 0), oy + y, 'hair3')
+        for y, x in _PONY_TIE:
+            s.put(ox + x, oy + y, 'hair1')
+        for y in range(8, 17):           # a dark seam, so the tail reads as
+            s.put(ox + 1, y + oy, 'hair1')   # its own shape behind the skull
+            s.put(ox + 2, y + oy, 'hair1')
+
+    for i, (y, x) in enumerate(_PROF_CLIP):
+        s.put(ox + x, oy + y, 'rose4' if i else 'rose3')
+    if blink:
+        s.put(ox + 13, oy + 11, 'hair1')
+        s.put(ox + 14, oy + 11, 'hair1')
+
+
+def _head(s, facing, dy=0, blink=False, version='A', sway=0):
     if facing == 'side':
-        ox = (CELL_W - 16) // 2
-        for y, row in enumerate(_S):
-            for x, ch in enumerate(row):
-                if blink and ch in 'ew':
-                    ch = 's'
-                s.put(ox + x, 2 + y + dy, INK[ch])
-        if blink:
-            for x, ch in enumerate(_S[11]):
-                if ch == 'e':
-                    s.put(ox + x, 13 + dy, 'hair1')
+        _profile_head(s, version, dy, blink, sway)
         return
     for row, content in GRIDS[facing]:
         for x, ch in enumerate(C(content)):
@@ -241,6 +350,9 @@ def _head(s, facing, dy=0, blink=False):
             s.put(x, row + dy, INK[ch])
     if facing == 'up':
         _light_hair(s, dy)
+    if facing == 'down':
+        for y, x in _FRONT_CLIP:
+            s.put(x, y + dy, 'rose4')
     if blink and facing == 'down':
         for x, ch in enumerate(C(_F[14][1])):
             if ch == 'e':
@@ -251,7 +363,7 @@ def _head(s, facing, dy=0, blink=False):
 def _torso(s, sweater, facing, frame, dy):
     sh, base, hi = SWEATERS[sweater]
     top = 26 + dy
-    hw = 7 if facing != 'side' else 5
+    hw = 7 if facing != 'side' else 6
 
     for y in range(top, LEGS_TOP):
         s.rect(16 - hw, y, hw * 2, 1, base)
@@ -266,7 +378,7 @@ def _torso(s, sweater, facing, frame, dy):
             s.put(x, LEGS_TOP - 1, sh)
 
     lift = ((0, 0), (2, 0), (0, 0), (0, 2))[frame % 4]
-    stride = ((0, 0), (2, -2), (0, 0), (-2, 2))[frame % 4]
+    stride = ((0, 0), (3, -3), (0, 0), (-3, 3))[frame % 4]
     for i, side in enumerate((-1, 1)):
         lx = 16 + (side * 4) - (4 if side > 0 else 0)
         dxs = stride[i] if facing == 'side' else 0
@@ -281,7 +393,7 @@ def _arms(s, sweater, facing, frame, dy):
     """After the hair, so the forearms hang in front of it."""
     sh, base, _ = SWEATERS[sweater]
     top = 26 + dy
-    hw = 7 if facing != 'side' else 5
+    hw = 7 if facing != 'side' else 6
     swing = (0, -2, 0, 2)[frame % 4]
     sides = (-1, 1) if facing != 'side' else (1,)   # profile: near arm only
     for side in sides:
@@ -293,22 +405,62 @@ def _arms(s, sweater, facing, frame, dy):
         s.rect(ax, LEGS_TOP - 1 + adj, 2, 1, 'skin1')
 
 
-def frame_sprite(sweater, facing, frame, blink=False):
+def _bag(s, kind, sweater, facing, frame, dy):
+    """A small crossbody bag, carried at the hip and steadied by one hand.
+
+    It swings a frame behind the body, which is what stops it looking welded
+    to the sprite.
+    """
+    if kind is None:
+        return
+    sh, base, hi, acc = BAGS[kind]
+    sway = (0, 1, 0, 0)[frame % 4]              # one frame behind the bob
+    y0 = 30 + dy + sway
+
+    if facing == 'up':                          # just peeks past the hip
+        x0 = 22
+        s.rect(x0, y0 + 1, 3, 6, base)
+        s.vline(x0 + 2, y0 + 1, 6, sh)
+        s.put(x0, y0 + 1, hi)
+        return
+
+    x0 = 17 if facing == 'down' else 19
+    bw, bh = 8, 8
+    s.rect(x0, y0, bw, bh, base)
+    s.vline(x0, y0, bh, hi)                     # lit edge
+    s.vline(x0 + bw - 1, y0, bh, sh)            # shadowed edge
+    s.hline(x0, y0 + bh - 1, bw, sh)
+    s.hline(x0 + 1, y0, bw - 2, hi)             # flap
+    s.hline(x0 + 1, y0 + 2, bw - 2, sh)
+    s.rect(x0 + 3, y0 + 2, 2, 2, acc)           # clasp
+
+    # strap, running up across the body to the far shoulder. Only drawn
+    # where it actually lies on the sweater, so it cannot stray onto the hair.
+    coat = set(SWEATERS[sweater])
+    sx, sy = x0 + 1, y0 - 1
+    for i in range(13):
+        if s.at(sx - i, sy - i) in coat:
+            s.put(sx - i, sy - i, sh)
+
+
+def frame_sprite(sweater, facing, frame, blink=False, version='A', bag='tan'):
     s = Surface(CELL_W, CELL_H)
     dy = -1 if frame in (1, 3) else 0
     _torso(s, sweater, facing, frame, dy)
-    _head(s, facing, dy, blink)
+    _head(s, facing, dy, blink, version, (0, 0, 1, 0)[frame % 4])
     _arms(s, sweater, facing, frame, dy)
+    _bag(s, bag, sweater, facing, frame, dy)
     s.outline('ink')
     return s
 
 
-def walk_sheet(sweater='blue'):
+def walk_sheet(sweater='blue', version='A', bag='tan'):
     """5 columns (idle + 4-frame walk) x 4 rows (down, up, left, right)."""
     out = Surface(CELL_W * 5, CELL_H * 4)
-    rows = [[frame_sprite(sweater, f, i) for i in range(5)]
+    rows = [[frame_sprite(sweater, f, i, version=version, bag=bag)
+             for i in range(5)]
             for f in ('down', 'up', 'side')]
-    rows.append([f.flipped() for f in rows[2]])
+    rows.insert(2, [f.flipped() for f in rows[2]])      # left, then right
     for r, row in enumerate(rows):
         for c, f in enumerate(row):
             out.blit(f, c * CELL_W, r * CELL_H)
@@ -332,7 +484,9 @@ def _ell(s, cx, cy, rx, ry, c):
 # Deliberately irregular - a regular diagonal reads as a texture overlay.
 _STROKES = [
     (26, 34, 16, 0), (24, 56, 20, 0), (27, 82, 16, -1), (23, 100, 14, 0),
+    (19, 46, 12, 1), (30, 68, 14, 0), (21, 90, 11, 1),
     (99, 36, 14, 0), (103, 58, 18, 0), (100, 84, 15, 1), (104, 102, 12, 0),
+    (108, 46, 11, -1), (96, 70, 13, 0), (106, 90, 10, -1),
 ]
 
 
@@ -392,7 +546,7 @@ def portrait(sweater='blue', expr='neutral'):
     # hair lighting: lit upper left, shadowed lower right
     for y in range(P):
         run = [x for x in range(P) if s.at(x, y) == 'hair2']
-        if not run:
+        if len(run) < 14:            # too narrow to light without going dark
             continue
         for k in range(4):
             if run[0] + k < run[-1]:
@@ -404,14 +558,20 @@ def portrait(sweater='blue', expr='neutral'):
             if s.at(x + (i * lean) // 3, y + i) == 'hair2':
                 s.put(x + (i * lean) // 3, y + i, 'hair3')
 
+    # the clip, in the hair above her left ear
+    for j in range(5):
+        for i in range(11):
+            if s.at(28 + i, 44 + j) in ('hair1', 'hair2', 'hair3'):
+                s.put(28 + i, 44 + j, 'rose4' if j else 'rose3')
+
     # ---- features -----------------------------------------------------
     ey, ew, eh = 58, 15, 18
     for side in (-1, 1):
         ex = cx + side * 10 + (0 if side > 0 else -ew)
         if expr == 'happy':                           # eyes as upward arcs
-            for i in range(ew):
-                t = abs(i - ew // 2)
-                s.rect(ex + i, ey + 6 + t // 2, 1, 4, 'hair1')
+            for i in range(ew + 2):
+                t = abs(i - (ew + 2) // 2)
+                s.rect(ex - 1 + i, ey + 10 + (t * t) // 5, 1, 3, 'hair1')
         else:
             _ell(s, ex + ew // 2, ey + eh // 2, ew // 2, eh // 2, 'paper')
             _ell(s, ex + ew // 2, ey + eh // 2 + 1, ew // 2 - 2, eh // 2 - 2,
@@ -427,8 +587,10 @@ def portrait(sweater='blue', expr='neutral'):
 
     s.rect(cx - 1, 78, 3, 9, 'skin1')                 # nose
     s.rect(cx - 3, 85, 7, 2, 'skin1')
+    s.rect(cx - 1, 76, 2, 4, 'skin3')                 # lit bridge
+    s.rect(cx - 3, 87, 7, 1, 'skin0')                 # shadow under the tip
 
-    my = 94
+    my = 89 if expr == 'happy' else 93
     if expr == 'neutral':
         s.rect(cx - 6, my, 12, 2, 'hair1')
     elif expr == 'smile':
@@ -436,9 +598,9 @@ def portrait(sweater='blue', expr='neutral'):
         s.rect(cx - 11, my - 2, 2, 2, 'hair1')
         s.rect(cx + 9, my - 2, 2, 2, 'hair1')
     else:
-        s.rect(cx - 11, my - 2, 22, 2, 'hair1')
-        s.rect(cx - 9, my, 18, 5, 'rose1')
-        s.rect(cx - 6, my + 5, 12, 2, 'hair1')
+        s.rect(cx - 10, my - 2, 20, 2, 'hair1')
+        s.rect(cx - 8, my, 16, 4, 'rose1')
+        s.rect(cx - 5, my + 4, 10, 2, 'hair1')
 
     for side in (-1, 1):                              # blush
         for i in range(12):
