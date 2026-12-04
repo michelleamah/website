@@ -167,19 +167,19 @@ _PROF_HEAD = [
     (1,  '22222222222222222'),          # 6
     (1,  '2222222222222ssSS'),          # 7  forehead appears
     (1,  '222222222222sssSS'),          # 8
-    (1,  '22222222222s11sSS'),          # 9  brow
-    (1,  '2222222222sssssss'),          # 10 skin between brow and eye
-    (1,  '2222222222sswessS'),          # 11 eye, one white dot
-    (1,  '2222222222sseessS'),          # 12
-    (1,  '2222222222sshhssS'),          # 13 lower lid
-    (1,  '2222222222sssssss'),          # 14 cheek
-    (2,  '222222222sssssssS'),          # 15 nose leaves the cheek line
-    (3,  '22222222ssssssssS'),          # 16 nose tip, 2px proud and lit
-    (4,  '2222222sbbsshh'),             # 17 blush low, shadow under the nose
-    (5,  '222222ssssmh'),               # 18 1px mouth notch
-    (6,  '22222ssssh'),                 # 19 chin, just under the mouth
-    (6,  '222222hhhh'),                 # 20 jaw curves back
-    (7,  '22222hhh'),                   # 21 nape
+    (1,  '22222222222ssssSS'),          # 9
+    (1,  '2222222222ss111sS'),          # 10 brow
+    (2,  '222222222ssweesS'),           # 11 eye: 3x4, one white dot
+    (2,  '222222222sseeesS'),           # 12
+    (3,  '22222222sseeesS'),            # 13 the skull curves in behind
+    (4,  '2222222sseeesS'),             # 14
+    (5,  '222222sshhhsS'),              # 15 lower lid
+    (6,  '22222sssssssS'),              # 16 nose leaves the cheek line
+    (7,  '2222sbbsssssS'),              # 17 nose tip, blush low on the cheek
+    (8,  '222ssssshhh'),                # 18 shadow under it, and no mouth
+    (9,  '22sssssh'),                   # 19 chin, just under the nose
+    (9,  '22hhhhh'),                    # 20 jaw curves back
+    (9,  '22hhhh'),                     # 21 nape
     (11, 'ssshh'),                      # 22 neck: short and wide
     (11, 'ssshh'),                      # 23
 ]
@@ -221,12 +221,15 @@ _PROF_CLIP = [(9, 8), (9, 9)]
 _PONY = [
     (4, 0, 3), (5, -1, 4), (6, -2, 4), (7, -2, 5), (8, -3, 5),
     (9, -3, 5), (10, -3, 5), (11, -3, 5), (12, -3, 5), (13, -3, 5),
-    (14, -3, 5), (15, -3, 4), (16, -3, 4), (17, -2, 3), (18, -2, 3),
-    (19, -1, 2), (20, 0, 2), (21, 1, 1),
+    (14, -4, 5), (15, -4, 5), (16, -4, 5), (17, -4, 4), (18, -4, 4),
+    (19, -4, 4), (20, -3, 4), (21, -2, 4), (22, -1, 3), (23, 0, 2),
 ]
-_PONY_HI = [(6, -1), (7, -1), (8, -2), (9, -2), (10, -2), (11, -2),
-            (12, -2), (13, -2), (14, -2), (15, -2), (16, -2),
-            (10, 0), (11, 0), (12, 0), (17, -1), (18, -1)]
+_PONY_HI = [
+    (6, -1), (7, -1), (8, -2), (9, -2), (10, -2), (11, -2), (12, -2),
+    (13, -2), (14, -3), (15, -3), (16, -3), (17, -3), (18, -3),
+    (19, -3), (20, -2), (21, -1),
+    (10, 0), (11, 0), (12, 0), (16, -1), (17, -1), (18, -1),
+]
 _PONY_TIE = [(4, 2), (4, 3), (5, 2)]
 
 
@@ -328,7 +331,7 @@ def _profile_head(s, version, dy=0, blink=False, sway=0):
             s.put(ox + x - (sway if y >= 7 else 0), oy + y, 'hair3')
         for y, x in _PONY_TIE:
             s.put(ox + x, oy + y, 'hair1')
-        for y in range(8, 17):           # a dark seam, so the tail reads as
+        for y in range(8, 13):           # a dark seam, so the tail reads as
             s.put(ox + 1, y + oy, 'hair1')   # its own shape behind the skull
             s.put(ox + 2, y + oy, 'hair1')
 
