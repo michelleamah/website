@@ -152,33 +152,37 @@ _BACK_STREAKS = [
 # column 15, with a lit tip and a shadow beneath) -> upper lip -> a 1px mouth
 # notch -> chin -> jaw curving back to the neck.
 PROF_W = 21
-PROF_OX = 6
+PROF_OX = 7
 
 # Rows are (x0, chars) so a row cannot drift from miscounted dots, and every
 # feature sits on the same cell row as its counterpart in the front view:
 # brow 12, eyes 13-14, nose 17-18, mouth 20, chin 21, neck 24-25.
+# The skull is a ball: its back edge is the mirror of its front edge, so the
+# silhouette is symmetrical top to bottom and rounds off under the chin
+# instead of tapering to a wedge. The face sits inside that circle, with only
+# the nose poking out of it.
 _PROF_HEAD = [
-    (5,  '2222222'),                    # 0  crown
-    (3,  '22222222222'),                # 1
-    (2,  '2222222222222'),              # 2
-    (1,  '222222222222222'),            # 3
-    (1,  '2222222222222222'),           # 4
-    (1,  '22222222222222222'),          # 5  fringe sweeps forward
-    (1,  '22222222222222222'),          # 6
+    (7,  '22222'),                      # 0  crown
+    (5,  '222222222'),                  # 1
+    (4,  '22222222222'),                # 2
+    (3,  '2222222222222'),              # 3
+    (2,  '222222222222222'),            # 4
+    (2,  '222222222222222'),            # 5  fringe sweeps forward
+    (2,  '222222222222222'),            # 6
     (1,  '2222222222222ssSS'),          # 7  forehead appears
-    (1,  '222222222222sssSS'),          # 8
-    (1,  '22222222222ssssSS'),          # 9
-    (1,  '2222222222ss111sS'),          # 10 brow
-    (2,  '222222222ssweesS'),           # 11 eye: 3x4, one white dot
-    (2,  '222222222sseeesS'),           # 12
-    (3,  '22222222sseeesS'),            # 13 the skull curves in behind
-    (4,  '2222222sseeesS'),             # 14
-    (5,  '222222sshhhsS'),              # 15 lower lid
-    (6,  '22222sssssssS'),              # 16 a small nose, 1px proud
-    (7,  '2222sbbssshh'),               # 17 shadow under it, blush, no mouth
-    (8,  '222ssssh'),                   # 18 chin, close under the nose
-    (9,  '22hhhh'),                     # 19 jaw curves back
-    (10, '2hhh'),                       # 20 nape
+    (1,  '22222222222ssssSS'),          # 8
+    (1,  '2222222222s111ssS'),          # 9  brow
+    (1,  '2222222222sssssss'),          # 10 skin between brow and eye
+    (1,  '2222222222sweessS'),          # 11 eye, with its one white dot
+    (1,  '2222222222seeessS'),          # 12
+    (1,  '2222222222seeessS'),          # 13
+    (1,  '2222222222seesssS'),          # 14 the eye tapers at the bottom
+    (2,  '222222222shhsssS'),           # 15 lower lid
+    (2,  '222222222sssssssS'),          # 16 a small nose, 1px proud
+    (3,  '22222222sbbsshh'),            # 17 shadow under it, blush, no mouth
+    (4,  '2222222sssssh'),              # 18
+    (5,  '222222ssshh'),                # 19 chin, rounding off
+    (7,  '2222hhh'),                    # 20
     (11, 'ssshh'),                      # 21 neck: short and wide
     (11, 'ssshh'),                      # 22
 ]
@@ -201,35 +205,35 @@ _HAIR_DOWN_HI = [
 
 # Strand highlights, strand separations and the clip, placed by hand.
 _PROF_HI = [
-    (1, 5), (1, 6), (1, 7), (1, 8), (1, 9),         # bright stroke on top
-    (2, 4), (2, 5), (2, 10), (2, 11),
-    (3, 11), (3, 12),
-    (4, 12), (4, 13), (5, 13), (5, 14),             # front strand of fringe
+    (1, 6), (1, 7), (1, 8), (1, 9), (1, 10),        # bright stroke on top
+    (2, 5), (2, 6), (2, 11), (2, 12),
+    (3, 4), (3, 12), (3, 13),
+    (4, 13), (4, 14), (5, 13), (5, 14),             # front strand of fringe
     (6, 13), (6, 14), (7, 12), (7, 13),
     (8, 10), (8, 11),                               # lit edge under the fringe
-    (4, 5), (5, 5), (6, 6), (7, 6), (8, 6),         # mid strand
+    (4, 4), (5, 4), (6, 5), (7, 5), (8, 5),         # mid strand
 ]
 _PROF_LO = [
-    (4, 11), (5, 12), (6, 12), (7, 14),             # strand separation
+    (4, 12), (5, 12), (6, 12), (7, 14),             # strand separation
 ]
-_PROF_CLIP = [(9, 8), (9, 9)]
+_PROF_CLIP = [(8, 8), (8, 9)]
 
 # The high ponytail: a small elastic at the back of the head, the tail
 # arcing out and down and tapering. Rows are (y, x0, length); x may sit
 # left of the head.
 _PONY = [
-    (3, 1, 3), (4, 0, 4), (5, -1, 5), (6, -2, 5), (7, -3, 6),
-    (8, -4, 7), (9, -4, 7), (10, -5, 8), (11, -5, 8), (12, -5, 6),
-    (13, -5, 6), (14, -5, 6), (15, -5, 5), (16, -4, 5), (17, -4, 4),
-    (18, -4, 4), (19, -3, 4), (20, -2, 3), (21, -1, 2),
+    (2, 3, 3), (3, 1, 4), (4, 0, 4), (5, -1, 5), (6, -1, 5),
+    (7, -2, 5), (8, -3, 6), (9, -3, 6), (10, -3, 6), (11, -3, 6),
+    (12, -4, 5), (13, -4, 5), (14, -4, 5), (15, -4, 4), (16, -5, 4),
+    (17, -5, 4), (18, -6, 3), (19, -6, 3), (20, -6, 2),
 ]
 _PONY_HI = [
-    (5, 0), (6, -1), (7, -2), (8, -3), (9, -3), (10, -4), (11, -4),
-    (12, -4), (13, -4), (14, -4), (15, -4), (16, -3), (17, -3),
-    (18, -3), (19, -2),
-    (9, -1), (10, -1), (11, -1), (12, -2), (13, -2), (14, -2),
+    (4, 1), (5, 0), (6, -1), (7, -1), (8, -2), (9, -2), (10, -2),
+    (11, -2), (12, -3), (13, -3), (14, -3), (15, -3), (16, -4),
+    (17, -4), (18, -5),
+    (9, 0), (10, 0), (11, 0), (12, -1), (13, -1),
 ]
-_PONY_TIE = [(3, 1), (3, 2), (3, 3), (4, 1), (4, 3)]
+_PONY_TIE = [(2, 2), (2, 3), (2, 4), (3, 1), (3, 4)]
 
 
 def _check():
@@ -323,9 +327,11 @@ def _profile_head(s, version, dy=0, blink=False, sway=0):
             lag = sway if y >= 7 else 0
             for i in range(ln):
                 s.put(ox + x0 + i - lag, oy + y, 'hair2')
-        for y, x0, ln in _PONY:              # outer edge only, so the tail
-            lag = sway if y >= 7 else 0      # does not seam against the skull
-            s.put(ox + x0 - lag, oy + y, 'hair1')
+        skull = {y: r[0] for y, r in enumerate(_PROF_HEAD)}
+        for y, x0, ln in _PONY:              # outer edge only, and only where
+            lag = sway if y >= 7 else 0      # the tail clears the skull
+            if x0 - lag < skull.get(y, 99):
+                s.put(ox + x0 - lag, oy + y, 'hair1')
         for y, x in _PONY_HI:
             s.put(ox + x - (sway if y >= 7 else 0), oy + y, 'hair3')
         for y, x in _PONY_TIE:
@@ -334,8 +340,8 @@ def _profile_head(s, version, dy=0, blink=False, sway=0):
     for i, (y, x) in enumerate(_PROF_CLIP):
         s.put(ox + x, oy + y, 'rose4' if i else 'rose3')
     if blink:
-        s.put(ox + 13, oy + 11, 'hair1')
-        s.put(ox + 14, oy + 11, 'hair1')
+        s.put(ox + 13, oy + 10, 'hair1')
+        s.put(ox + 14, oy + 10, 'hair1')
 
 
 def _head(s, facing, dy=0, blink=False, version='A', sway=0):
