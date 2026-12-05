@@ -16,9 +16,8 @@ import character                     # noqa: E402
 import cat                           # noqa: E402
 
 OUT = os.path.normpath(os.path.join(HERE, '..', 'assets', 'pixel'))
-SWEATERS = ('blue', 'pink')
-HAIRS = (('B', ''), ('A', '-down'))
-BAGS = ('tan', 'rust', 'cream', 'rose')
+SWEATERS = ('cream', 'pink')
+HAIRS = (('A', ''),)          # loose hair; the ponytail is gone
 
 
 def build():
@@ -34,17 +33,14 @@ def build():
     for sw in SWEATERS:
         for v, suffix in HAIRS:
             put('michelle-%s%s.png' % (sw, suffix),
-                character.walk_sheet(sw, version=v, bag='tan'))
-        put('portrait-%s.png' % sw, character.portrait_sheet(sw))
-    for b in BAGS:
-        put('bag-%s.png' % b, character.walk_sheet('blue', version='B', bag=b))
+                character.walk_sheet(sw, version=v))
     put('cat.png', cat.sheet('A'))
     return made
 
 
 CW, CH = character.CELL_W, character.CELL_H
 KW, KH = cat.CELL_W, cat.CELL_H
-P = character.P
+
 ROWS = ('down', 'up', 'left', 'right')
 
 CSS = """
@@ -109,19 +105,20 @@ def preview_html():
          '&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">',
          '<style>%s\n%s</style></head><body><div class="inner">'
          % (CSS, _anim_css()),
-         '<p class="sup">STAGE 2 &middot; PONYTAIL IN ALL FOUR VIEWS</p>',
-         '<h1>Side views, bag, cat and portraits</h1>',
-         '<p class="hint">A compact profile with a high ponytail. Every '
-         'feature sits on the same row as its counterpart in the front view '
-         '&mdash; brow 12, eyes 13&ndash;14, nose 17&ndash;18, mouth 20, '
-         'chin 21 &mdash; so the three views are the same person. Front and '
-         'back are untouched.</p>']
+         '<p class="sup">STAGE 2 &middot; LOOSE HAIR, CURTAIN BANGS</p>',
+         '<h1>Four views and the cat</h1>',
+         '<p class="hint">The profile and the back view are both derived '
+         'from the front view\'s own measurements &mdash; head 20&nbsp;px '
+         'wide across cell columns 6&ndash;25, 22 rows tall, eyes on rows '
+         '13&ndash;16, chin bottom 22, shoulders 26 &mdash; so a ruler laid '
+         'across all three lands on the same features. Loose hair from a '
+         'centre part, curtain bangs swept back off the face, a small ear in '
+         'profile, and the same length in every view.</p>']
 
-    # ---- side views, A vs B
-    p.append('<h2>1 &middot; Side view &mdash; redrawn</h2>')
-    for v, suffix, name in (('B', '', 'B &mdash; high ponytail'),
-                            ('A', '-down', 'A &mdash; hair down')):
-        src = '../assets/pixel/michelle-blue%s.png' % suffix
+    # ---- the four views
+    p.append('<h2>1 &middot; The four views</h2>')
+    for v, suffix, name in (('A', '', 'Loose hair, curtain bangs'),):
+        src = '../assets/pixel/michelle-%s%s.png' % (SWEATERS[0], suffix)
         p.append('<div class="card"><h2 style="border:0;margin:0;padding:0">'
                  '%s</h2>' % name)
         p.append('<span class="lbl">LEFT AND RIGHT AT 8&times;</span>'
@@ -147,27 +144,10 @@ def preview_html():
             p.append(_still(src, r, 5, nm))
         p.append('</div></div>')
 
-    # ---- bag options
-    p.append('<h2>2 &middot; The bag &mdash; four palettes</h2>')
-    p.append('<p class="hint">A small crossbody bag held at the hip, with the '
-             'strap crossing the body. It swings one frame behind the walk. '
-             '<code>rust</code> is the terracotta option.</p>')
-    p.append('<div class="card"><div class="strip">')
-    for b in BAGS:
-        src = '../assets/pixel/bag-%s.png' % b
-        p.append(_still(src, 0, 8, b))
-        p.append(_still(src, 3, 8, b + ' / side'))
-    p.append('</div><span class="lbl">AT 1&times;</span><div class="strip">')
-    for b in BAGS:
-        src = '../assets/pixel/bag-%s.png' % b
-        p.append(_still(src, 0, 1, b))
-        p.append(_still(src, 1, 1, b + ' / back'))
-    p.append('</div></div>')
-
     # ---- cat
     src = '../assets/pixel/cat.png'
-    p.append('<h2>3 &middot; The cat &mdash; reverted</h2>')
-    p.append('<p class="hint">Back to the earlier, slimmer design.</p>')
+    p.append('<h2>2 &middot; The cat</h2>')
+    p.append('<p class="hint">The earlier, slimmer design.</p>')
     p.append('<div class="card"><span class="lbl">EVERY POSE AT 6&times;</span>'
              '<div class="strip">')
     for i, lab in enumerate(cat.LABELS):
@@ -189,31 +169,12 @@ def preview_html():
                  % (KW * 8 + 20, KH * 8 + 20, KW, KH, src, anim, name))
     p.append('</div></div>')
 
-    # ---- portraits
-    p.append('<h2>4 &middot; Portraits</h2>')
-    p.append('<p class="hint">The happy mouth has moved up to a third of the '
-             'way from nose to chin, the closed eyes are clearer arcs, the '
-             'nose has a lit bridge and a shadow under the tip, and the clip '
-             'is in the hair.</p>')
-    for sw in SWEATERS:
-        ps = '../assets/pixel/portrait-%s.png' % sw
-        p.append('<div class="card"><span class="lbl">%s SWEATER</span>'
-                 '<div class="strip">' % sw.upper())
-        for i, e in enumerate(('neutral', 'smile', 'happy')):
-            p.append('<div class="cell"><div class="pen" style="width:%dpx;'
-                     'height:%dpx"><div class="spr" style="width:%dpx;'
-                     'height:%dpx;background-image:url(%s);'
-                     'background-position:%dpx 0"></div></div><span>%s</span>'
-                     '</div>' % (P + 20, P + 20, P, P, ps, -P * i, e))
-        p.append('</div></div>')
-
     # ---- full sheets
-    p.append('<h2>5 &middot; Full sheets at 1&times;</h2><div class="card">')
+    p.append('<h2>3 &middot; Full sheets at 1&times;</h2><div class="card">')
     for sw in SWEATERS:
         for v, suffix in HAIRS:
             src = '../assets/pixel/michelle-%s%s.png' % (sw, suffix)
-            p.append('<span class="lbl">%s &middot; HAIR %s</span>'
-                     % (sw.upper(), v))
+            p.append('<span class="lbl">%s</span>' % sw.upper())
             p.append('<div class="sheet"><img src="%s" width="%d" height="%d" '
                      'alt=""></div>' % (src, CW * 5, CH * 4))
     p.append('</div>')

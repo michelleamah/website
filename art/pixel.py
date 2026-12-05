@@ -1,15 +1,16 @@
 """Minimal pixel-art toolkit: palette, drawing surface, PNG writer.
 
 Standard library only - no Pillow, no build step. Every sprite in this project
-is built from the 36-colour palette below, so the whole room stays coherent.
+is built from the 39-colour palette below, so the whole room stays coherent.
 """
 
 import zlib
 import struct
 
 # ---------------------------------------------------------------- palette
-# 36 colours, grouped as shadow -> base -> highlight ramps.
-# (32 approved, plus a 4th skin tone, a blush, a dark eye and a terracotta.)
+# 39 colours, grouped as shadow -> base -> highlight ramps.
+# (32 approved, plus a 4th skin tone, a blush, a dark eye, a terracotta
+# and a three-step cream for the sweater.)
 PALETTE = {
     'ink':    '#0c0a16',   # outlines, deepest shadow
     'paper':  '#f4f0ff',   # hover outline, brightest text
@@ -50,6 +51,10 @@ PALETTE = {
     'eye':    '#241614',   # kept dark as the hair warmed, so eyes stay black
 
     'rust':   '#a8452e',   # terracotta accent
+
+    'cream1': '#7e7060',   # cream sweater: shadow -> highlight. Greyed
+    'cream2': '#c3b49c',   # off the warm skin ramp on purpose, so the
+    'cream3': '#e8dcc6',   # hands and neck still read against it.
 
     'cat1':   '#a89384',   # shaded-cream cat coat
     'cat2':   '#ece0d2',
