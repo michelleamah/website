@@ -136,6 +136,26 @@ def iso_slab_l(s, p, span, depth, top, side=None, h=0):
             s.rect(x0, y0 + 1, 1, h, side or top)
 
 
+def sweep_up(s, pts, depth, c, dx=2, dy=-1):
+    """Sweep a run of pixels back up the 2:1 lines and fill what it
+    covers, row by row between its own two edges.
+
+    Stamping each step on its own leaves a gap at every other column -
+    the same checkerboard iso_slab exists to avoid - and widening the
+    stamp only hides it along one axis. Collecting the extent of each
+    screen row first and filling that is the only version that comes out
+    solid for every combination of run length and depth.
+    """
+    rows = {}
+    for x0, y0 in pts:
+        for t in range(depth + 1):
+            x, y = x0 + dx * t, y0 + dy * t
+            lo, hi = rows.get(y, (x, x))
+            rows[y] = (min(lo, x), max(hi, x))
+    for y, (lo, hi) in rows.items():
+        s.rect(lo, y, hi - lo + 1, 1, c)
+
+
 def top_face(s, p, a, b, c):
     """The a-by-b tile top of a box, filled by row between its own edges."""
     rows = {}
@@ -306,29 +326,40 @@ def computer(s, i, j, up, dy=0):
         d = min(n, n_end - n)           # into this column, top and bottom
         return 3 if d == 0 else (2 if d < 3 else (1 if d < 7 else 0))
 
-    for n, (ex, ey) in enumerate(edge):          # the casing behind
-        k = inset(n)
-        s.rect(ex + 2 * D, ey - D - MH + k, 1, MH - 2 * k, H('cream', 2, 3))
-    for t in range(D + 1):                       # the top, front to back
-        for n, (ex, ey) in enumerate(edge):
-            if inset(n) <= (0 if t < D - 1 else 1):
-                s.put(ex + 2 * t, ey + t - MH - 1, P('cream', 0)
-                      if t < 3 else H('cream', 0, 1))
+    # Three faces and no fourth. The monitor is a thin box standing on
+    # the desk, and from here only its front, its top and its down-right
+    # end can be seen - the back points away. It used to be drawn as a
+    # whole second plane offset up and right, which is why it stuck out
+    # past the bezel on two sides and read as a second monitor behind
+    # the first. The depth is now carried by the end and the top, swept
+    # back up-right along the 2:1 lines, D pixels deep: the same
+    # thickness, and none of it facing the wrong way.
+    # Each step back is two pixels across and one up, so a one-pixel
+    # stamp per step leaves a gap at every odd column - the checkerboard
+    # you get from sweeping an iso edge by hand. Two wide exactly tiles
+    # it, and the faces come out solid.
+    lip = [(ex, ey - MH + inset(n)) for n, (ex, ey) in enumerate(edge)
+           if inset(n) <= 1]
+    sweep_up(s, lip, D, H('cream', 0, 1))        # the top, back to front
+    sweep_up(s, [p for p in lip if lip[2][0] < p[0] < lip[-3][0]], 2,
+             P('cream', 0))
+    ex, ey = edge[n_end]                         # the thick end, likewise
+    for t in range(D, -1, -1):
+        k = 3 - min(3, t)
+        s.rect(ex + 2 * t, ey - t - MH + 3 + k, 2, MH - 6 - 2 * k,
+               P('cream', 2) if t else H('cream', 1, 2))
     for n, (ex, ey) in enumerate(edge):
         k = inset(n)
-        if n > n_end - D:                        # the thick side face
-            s.rect(ex, ey - MH + k, 1, MH - 2 * k, P('cream', 2))
-            continue
         s.rect(ex, ey - MH + k, 1, MH - 2 * k, H('cream', 0, 1))
         s.rect(ex, ey - MH + k, 1, 1, P('cream', 0))
         s.rect(ex, ey - k - 1, 1, 1, P('cream', 2))
-        if not 5 < n < n_end - D - 4:
+        if not 5 < n < n_end - 5:
             continue
         s.rect(ex, ey - MH + 6, 1, MH - 12, P('screen', 1))     # the glass
         s.rect(ex, ey - MH + 6, 1, 4, H('lilac', 0, 1))         # a title bar
         if n < 11:                                              # a sidebar
             s.rect(ex, ey - MH + 11, 1, MH - 18, H('peri', 0, 1))
-        elif 13 < n < n_end - D - 8:                            # and rows
+        elif 13 < n < n_end - 9:                            # and rows
             for k2, (role, hgt) in enumerate(
                     (('peri', 3), ('lilac', 3), ('peri', 2), ('lilac', 3))):
                 s.rect(ex, ey - MH + 13 + k2 * 6, 1, hgt, P(role, 0))
@@ -338,6 +369,15 @@ def computer(s, i, j, up, dy=0):
     for t in (0, 1, 2):                          # three dots in the bar
         ex, ey = edge[7 + t * 3]
         s.rect(ex, ey - MH + 7, 1, 2, P('cream', 0))
+    # The cable, before the neck so the neck covers where it leaves the
+    # back of the casing: down behind the post, then a loose turn across
+    # the desk, which is the one line on the whole piece that is allowed
+    # not to be on the 2:1 stair, because a cable is not architecture.
+    for t in range(17):
+        u = t / 16.0
+        s.rect(int(round(x + 5 + 3 * u * u)), y - 21 + t, 2, 1, P('slab', 1))
+    for t in range(8):
+        s.rect(x + 8 + t * 2, y - 5 + (t * t) // 5, 2, 2, P('slab', 1))
     s.rect(x - 3, y - 24, 3, 18, H('cream', 0, 1))      # the neck
     s.rect(x, y - 24, 3, 18, P('cream', 2))
     diamond(s, x - 20, y - 6, 40, P('cream', 2))        # the base
@@ -375,29 +415,34 @@ def chair(s, i, j, part='all'):
             ellipse(s, ex, ey - 1, 3, 2, H('slab', 0, 1))
         s.rect(x - 3, y - 7 - POST, 3, POST, H('slab', 0, 1))   # the post
         s.rect(x, y - 7 - POST, 3, POST, P('slab', 1))
-        sy = y - 6 - POST                               # the seat: a flat
-        for n in range(SEAT_H):                         # round cushion, not
-            ellipse(s, x, sy - n, 20 - n // 4, 10 - n // 4,   # a dome - at
+        # The seat: a cushion with a FLAT top and the edge rounded off
+        # only in the last couple of rows. Built as a stack of ellipses
+        # that shrink all the way up it domed, and a domed seat is a
+        # mushroom; the top has to be one plane with a soft lip.
+        sy = y - 6 - POST
+        for n in range(SEAT_H):
+            back = 0 if n < SEAT_H - 2 else (SEAT_H - 1 - n) - 2
+            ellipse(s, x, sy - n, 21 + back, 10 + back // 2,
                     P('wood', 2) if n < 2 else H('wood', 1, 2))
-        ellipse(s, x, sy - SEAT_H, 18, 9, P('wood', 1))
-        ellipse(s, x - 3, sy - SEAT_H - 1, 15, 7, H('wood', 0, 1))
-        ellipse(s, x - 5, sy - SEAT_H - 2, 9, 3, P('wood', 0))
+        ellipse(s, x, sy - SEAT_H, 21, 10, P('wood', 1))     # the flat top
+        ellipse(s, x - 2, sy - SEAT_H - 1, 17, 8, H('wood', 0, 1))
+        ellipse(s, x - 5, sy - SEAT_H - 2, 10, 4, P('wood', 0))
     if part == 'under':
         return
-    # The back, seen from behind: narrow at the lumbar and wider at the
-    # shoulders, with both ends rounded off, carried on a short stem so
-    # it does not merge with the seat into one acorn. It is drawn
-    # straight up rather than tipped back, because tipping it means
-    # dropping a row here and there and every dropped row is a white
-    # line across it.
+    # The back, seen from behind: a rounded rectangle about as wide as
+    # the seat, with the corners taken off rather than a tall narrow
+    # shape that tapers. It rides on a short stem so it does not merge
+    # with the seat into one acorn, and it is drawn straight up rather
+    # than tipped back, because tipping it means dropping a row here and
+    # there and every dropped row is a white line across it.
     by = y - 6 - POST - SEAT_H - 6
-    s.rect(x - 5, by, 5, 8, H('wood', 1, 2))                 # the stem
-    s.rect(x, by, 5, 8, P('wood', 2))
+    s.rect(x - 6, by, 6, 8, H('wood', 1, 2))                 # the stem
+    s.rect(x, by, 6, 8, P('wood', 2))
     for n in range(BACK_H):
         t = n / float(BACK_H - 1.0)
-        half = int(round(12 + 5 * t))
-        cap = max(0, 3 - n) + max(0, n - (BACK_H - 5))
-        half -= cap + (1 if cap else 0)
+        half = 20 - int(round(2 * (2 * t - 1) ** 4))         # barely waisted
+        cap = max(0, 4 - n) + max(0, n - (BACK_H - 6))       # corners off
+        half -= (0, 1, 2, 4, 7)[min(4, cap)]
         if half < 2:
             continue
         yy = by - n
@@ -446,31 +491,31 @@ def mousepad(s, i, j, up, dy=0):
 
 def mug(s, i, j, up, dy=0):
     """A butter mug with a handle, lit on its right like every round
-    thing in the room."""
+    thing in the room. Mug-sized: a keyboard is about three of these
+    across, and at twice this it was a canister."""
     x, y = grid(i, j, up)
     y += dy
-    pool(s, x, y, 12, 6, 0.15)
-    s.rect(x + 7, y - 15, 4, 3, P('butter', 2))             # the handle
-    s.rect(x + 9, y - 14, 3, 8, P('butter', 2))
-    s.rect(x + 7, y - 8, 4, 3, P('butter', 2))
-    ellipse(s, x, y - 3, 11, 5, P('butter', 2))
-    s.rect(x - 11, y - 20, 22, 17, P('butter', 1))          # the body
-    s.rect(x - 11, y - 20, 6, 17, P('butter', 2))
-    s.rect(x - 5, y - 20, 4, 17, H('butter', 1, 2))
-    s.rect(x + 2, y - 20, 8, 17, H('butter', 0, 1))
-    s.rect(x + 5, y - 20, 3, 17, P('butter', 0))
-    ellipse(s, x, y - 3, 11, 5, H('butter', 1, 2))          # the base curve
-    s.rect(x - 11, y - 19, 22, 1, P('butter', 0))
-    ellipse(s, x, y - 20, 11, 5, P('butter', 0))            # the rim
-    ellipse(s, x, y - 20, 8, 3, P('butter', 2))
-    ellipse(s, x, y - 20, 6, 2, P('wood', 3))               # what is in it
+    pool(s, x, y, 8, 4, 0.15)
+    s.rect(x + 4, y - 10, 3, 2, P('butter', 2))             # the handle
+    s.rect(x + 5, y - 9, 2, 5, P('butter', 2))
+    s.rect(x + 4, y - 5, 3, 2, P('butter', 2))
+    ellipse(s, x, y - 2, 7, 3, P('butter', 2))
+    s.rect(x - 7, y - 13, 14, 11, P('butter', 1))           # the body
+    s.rect(x - 7, y - 13, 4, 11, P('butter', 2))
+    s.rect(x - 3, y - 13, 3, 11, H('butter', 1, 2))
+    s.rect(x + 1, y - 13, 5, 11, H('butter', 0, 1))
+    s.rect(x + 3, y - 13, 2, 11, P('butter', 0))
+    ellipse(s, x, y - 2, 7, 3, H('butter', 1, 2))           # the base curve
+    s.rect(x - 7, y - 12, 14, 1, P('butter', 0))
+    ellipse(s, x, y - 13, 7, 3, P('butter', 0))             # the rim
+    ellipse(s, x, y - 13, 5, 2, P('wood', 3))               # what is in it
 
 
-STEAM = (                               # four rises, each a little higher
-    ((0, 0), (1, -5), (-1, -10), (0, -15)),
-    ((1, -2), (-1, -7), (1, -12), (0, -17)),
-    ((0, -4), (2, -9), (0, -14), (-1, -19)),
-    ((-1, -6), (1, -11), (-1, -16), (1, -21)),
+STEAM = (                               # three rises, each a little higher
+    ((0, 0), (1, -4), (-1, -8)),
+    ((1, -2), (-1, -6), (1, -10)),
+    ((0, -4), (2, -8), (0, -12)),
+    ((-1, -6), (1, -10), (-1, -14)),
 )
 
 
@@ -479,12 +524,11 @@ def steam(s, i, j, up, phase, dy=0):
     the only thing on the desk that moves, so it is kept to a wisp: a
     plume at this size reads as smoke."""
     x, y = grid(i, j, up)
-    y += dy - 22
+    y += dy - 15
     for n, (dx, dyy) in enumerate(STEAM[phase % len(STEAM)]):
         if y + dyy < 0:
             continue
-        c = (P('cream', 0), P('cream', 0), H('cream', 0, 1),
-             P('cream', 1))[n]
+        c = (P('cream', 0), H('cream', 0, 1), P('cream', 1))[n]
         s.rect(x + dx - 1, y + dyy, 2, 2, c)
 
 
@@ -597,7 +641,7 @@ def desk_corner(s, phase=0):
     obj(s, keyboard, 2.95, 0.15, DESK_H, dy=8)
     desk_shadow(s, 3, 0.05, DESK_H, 22, 10, dy=-6)
     obj(s, computer, 3, 0.05, DESK_H, dy=-6)
-    obj(s, deskplant, 2.5, 0.1, DESK_H, dy=-2)
+    obj(s, deskplant, 5.2, -0.35, DESK_H, dy=-2)
     obj(s, pencup, 4.8, -0.2, DESK_H, dy=-2)
     obj(s, stickies, 5.05, -0.28, DESK_H, dy=2)
     obj(s, mug, 4.1, -0.2, DESK_H, dy=2)
