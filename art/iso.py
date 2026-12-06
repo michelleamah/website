@@ -765,8 +765,12 @@ def bed(s, i, j, length):
     for k in range(2):                              # two plain pillows,
         px, py = grid(i + 0.15 + k * 1.35, j, 19)   # lying flat on the grid
         iso_slab(s, (px, py - 5), 1, 7, P('cream', 0), P('cream', 2), h=3)
-    tx = OX + int((i - j - 1.78) * TW)              # the folded throw, lying
-    ty = OY + int((i + j + 1.78) * TH) - 19         # across the foot
+    # The folded throw, lying across the foot. It is set a tile and a
+    # sixth back along the near side rather than nearly two: six steps of
+    # the down-left stair is another three eighths of a tile, and at 1.78
+    # that put its far edge past the frame, hanging over the foot in air.
+    tx = OX + int((i - j - 1.15) * TW)
+    ty = OY + int((i + j + 1.15) * TH) - 18
     iso_slab(s, (tx, ty), length - 1, 6, P('lilac', 1), P('lilac', 2), h=3)
 
 
@@ -788,16 +792,20 @@ def chair(s, i, j):
     back rises on the far edge, so she would sit facing the wall."""
     p = (OX + (i - j) * TW, OY + (i + j) * TH)
     cx, cy = grid(i, j)
-    for n, (x, y) in enumerate(iso_edge((p[0] - TW, p[1] + TH), 1, +1)):
-        if not 3 < n < 29:
-            continue
-        hh = 16 if 5 < n < 27 else 14
-        s.rect(x, y - 14 - hh, 1, hh, P('wood', 1))    # up off the seat
-        s.put(x, y - 14 - hh, P('wood', 0))
-        s.put(x, y - 21, P('wood', 2))              # a seam across it
     for dx, dy in ((-10, 0), (10, 0), (0, -5), (0, 5)):
         s.rect(cx + dx - 1, cy + dy - 9, 3, 9, P('wood', 2))
     iso_box(s, i, j, 1, 1, 5, 'wood', up=9)         # the seat
+    # The back last, and on the down-left edge, which is the side turned
+    # away from the desk. Drawn before the seat it ends up behind the
+    # seat's own top face, which is sixteen pixels deep, and all that
+    # survives is a sliver at the very top - a stool with a chip in it.
+    for n, (x, y) in enumerate(iso_edge((p[0] - TW, p[1] + TH), 1, +1)):
+        if not 2 < n < TW * 2 - 2:
+            continue
+        hh = 20 if 5 < n < TW * 2 - 5 else 17
+        s.rect(x, y - 14 - hh, 1, hh, P('wood', 1))    # up off the seat
+        s.put(x, y - 14 - hh, P('wood', 0))
+        s.put(x, y - 14 - hh + 5, P('wood', 2))     # a rail across it
 
 
 SEAT = 12
@@ -817,13 +825,15 @@ def sofa(s, i, j, length):
         for n, (x, y) in enumerate(iso_edge(start, 2, +1)):  # the two arms
             s.rect(x, y - SEAT - 9, 1, 9, P('oat', 2))
             s.put(x, y - SEAT - 9, P('oat', 1))
-    for n, (x, y) in enumerate(iso_edge(p, 2, +1)):     # a throw folded over
-        if 5 < n < 2 * TW - 5:                          # the near arm
-            s.rect(x, y - SEAT - 11, 1, 7, P('peach', 1))
-            s.rect(x, y - SEAT - 12, 1, 1, P('peach', 0))
-            if (n // 3) % 2:                            # its loose folds
-                s.rect(x, y - SEAT - 4, 1, 4, P('peach', 2))
-    for k, role in enumerate(('lilac', 'peach', 'peri')):    # the cushions
+    # A blanket folded and left on the seat, lying on the grid like the
+    # bed's throw does. Draped over the arm it had to be drawn freehand
+    # down a 9 px face, and at that size a freehand drape is a block.
+    bx = OX + int((i - j - 0.25) * TW)
+    by = OY + int((i + j + 0.25) * TH) - SEAT - 3
+    iso_slab(s, (bx, by), 1, 10, P('peach', 0), P('peach', 2), h=3)
+    for t in range(10):                                 # the fold across it
+        s.rect(bx - 2 * t - 1 + TW, by + t + TH // 2, 2, 1, P('peach', 1))
+    for k, role in enumerate(('lilac', 'peri', 'peach')):    # the cushions
         if k >= length:
             break
         cx, cy = grid(i + 1, j + k, SEAT)
@@ -989,12 +999,19 @@ def computer(s, i, j, up, dy=0):
     y += dy
     span, mh = 2, 22                                # 32 px: a third of it
     w = span * TW
+    DEPTH = 4                                       # the panel's thickness,
+    # seen as a lid running back up the 2:1 lines toward the wall. Without
+    # it the monitor is a face and nothing else, and a face with no top to
+    # it reads as a card standing on the desk rather than a screen.
     diamond(s, x - 10, y - 5, 20, P('cream', 2))    # the foot, on the top
     diamond(s, x - 8, y - 6, 16, P('cream', 1))
     s.rect(x - 2, y - 11, 4, 7, P('cream', 2))      # the neck
     s.rect(x - 2, y - 11, 2, 7, P('cream', 1))
     edge = iso_edge((x - w // 2, y - w // 4 - 10), span, +1)
     n_end = len(edge) - 1
+    ex0, ey0 = edge[0]                              # the panel's thickness,
+    iso_slab(s, (ex0 + 2 * DEPTH, ey0 - mh - DEPTH), span, DEPTH,
+             P('cream', 0))                         # a lid running back up
     for n, (ex, ey) in enumerate(edge):             # the bezel
         s.rect(ex, ey - mh, 1, mh, P('cream', 1))
         s.put(ex, ey - mh, P('cream', 0))
