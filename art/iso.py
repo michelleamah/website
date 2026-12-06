@@ -192,11 +192,14 @@ def outline_by_material(s, pal=None, light=True, dark=False):
 def outline_for(name):
     """Give a blended colour an outline of its own, a darker shade of
     itself, so a colour mixed at run time is wrapped like any other
-    material instead of being left with no edge at all."""
+    material instead of being left with no edge at all.
+    Two strengths, like every ramp has: the firm one for `dark`, and a
+    gentle one that only leans the colour toward the shadow, for edges
+    that should stay the material's own colour rather than turn to line.
+    """
     if name not in P.out_dark:
-        deep = derived(mix(PALETTE[name], DEEP, 0.5))
-        P.out_dark[name] = deep
-        P.out_of.setdefault(name, deep)
+        P.out_dark[name] = derived(mix(PALETTE[name], DEEP, 0.5))
+        P.out_of.setdefault(name, derived(mix(PALETTE[name], DEEP, 0.22)))
     return name
 
 
@@ -1106,10 +1109,15 @@ def recolour(src, mapping, trim=True):
     return out
 
 
-def from_map(rows, legend):
+def from_map(rows, legend, dark=False):
     """Build a sprite from a picture of it: one character per pixel, each
     one a palette role. Drawn this way rather than from rectangles because
-    a face at this size is decided pixel by pixel."""
+    a face at this size is decided pixel by pixel.
+
+    The outline is the gentle one by default. A hard plum-grey edge drawn
+    straight down a fluffy animal turns her sides into ruled lines; a
+    darker shade of her own cream lets the silhouette stay fur.
+    """
     w = max(len(r) for r in rows)
     out = Surface(w, len(rows))
     for y, row in enumerate(rows):
@@ -1118,7 +1126,7 @@ def from_map(rows, legend):
                 continue
             c = legend[ch]
             out.put(x, y, c if isinstance(c, str) else P(*c))
-    outline_by_material(out, dark=True)
+    outline_by_material(out, dark=dark)
     x0, y0, x1, y1 = out.bounds()
     return out.sub(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
 
@@ -1141,27 +1149,36 @@ def from_map(rows, legend):
 FADE_3 = outline_for(derived(mix(RAMPS['taupe'][1], RAMPS['taupe'][0], 0.5)))
 FADE_5 = outline_for(derived(mix(RAMPS['taupe'][0], RAMPS['cat'][1], 0.5)))
 
+# The one spark in the whole sprite. It is its own entry rather than a
+# step of the cream ramp because an eye highlight that is only nearly
+# white disappears into the green around it at this size.
+EYE_LIGHT = register('eyelight', '#FFFBF7')
+
 CAT_LEGEND = {
     '1': ('taupe', 2), '2': ('taupe', 1), '3': FADE_3,
     '4': ('taupe', 0), '5': FADE_5, '6': ('cat', 1), '7': ('cat', 0),
     'd': ('cat', 2),
-    'e': ('eye', 1), 'E': ('eye', 2), 'w': ('cream', 0),
+    'E': ('eye', 3), 'w': EYE_LIGHT,
     'n': ('nose', 2), 'm': ('taupe', 3), 'p': ('pink', 1),
 }
 
+# Each eye is one solid 3x2 block of the darkest green with a single
+# white pixel in its top-left corner, and the two are written from the
+# same template, so neither can drift into a slant or a side-eye.
 CAT_SHAPE = [
-    '...1........1.....',
+    '...1........1.....',   # ear tips
     '..212......212....',
     '.23p32....23p32...',
-    '.33445544454433...',
+    '.33445544454433...',   # crown, flowing out of both ears
     '.45566656656554...',
-    '.67wEE7777wEE76...',
-    '.67EEe7777EEe76...',
-    '.677777nn777766...',
-    '.6777777n777766...',
-    '.677777m7m77766...',
-    '777777777777766...',
-    '.5577777777766....',
+    '.67wEE7777wEE76...',   # eyes
+    '.67EEE7777EEE76...',
+    '677EEE7nn7EEE766..',   # cheek tufts, and the nose
+    '.6777777n777776...',
+    '..677777m77776....',   # the mouth: centre high,
+    '...6777m7m776.....',   # the two corners a step below it
+    '.56766dddd66765...',   # the shadow under her chin, ruff either side
+    '.5577777777766....',   # chest
     '445567777777766...',
     '34455677777776665.',
     '33445567777776654.',
@@ -1176,6 +1193,7 @@ CAT_SHAPE = [
 # ladder rather than by laying a grey over her: one step for s, two for
 # S, which keeps the shadow warm and costs the palette nothing.
 CAT_SHADE = [
+    '..................',
     '..................',
     '..................',
     '..................',
