@@ -59,7 +59,7 @@ RAMPS = {
     'peri':    ('#CBD6FF', '#AFBCF7', '#8F9EDD', '#6F7EBC'),
     'oat':     ('#F9F6F2', '#EDE8E6', '#D6CFDC', '#B0A7BC'),
     'greige':  ('#E9E5E6', '#DCD6DB', '#C6BFCA', '#A89FB0'),
-    'wood':    ('#D9BFA2', '#BE9E7E', '#9A7B5E', '#745940'),
+    'wood':    ('#E0BD95', '#C29A6B', '#9C7748', '#75562F'),
     'cream':   ('#FFF8EF', '#F1E6D8', '#DED0BE', '#C2B09A'),
     'butter':  ('#FFF0C4', '#FBE29A', '#F0CB72', '#D2A855'),
     'green':   ('#AEDCA6', '#8FCB8B', '#6BAE72', '#4E8E5E'),
@@ -78,6 +78,10 @@ RAMPS = {
     'cat':     ('#FFFBF4', '#F6EDE0', '#E2D3C0', '#B9A590'),
     'taupe':   ('#E8DACD', '#D3BCA9', '#B69C86', '#93796A'),
     'eye':     ('#8FCB8B', '#6BAE72', '#4E8E5E', '#3C6E4A'),
+    # The warm accent. Everything else in here is a cool lavender or a
+    # neutral, so a handful of peach in six or seven small places is what
+    # stops the room reading as one colour at one brightness.
+    'peach':   ('#FFD9C2', '#F9BC9B', '#E49877', '#BB7354'),
 }
 
 # Roles that borrow another role's ramp. Each of these sat within a step or
@@ -529,14 +533,14 @@ def rug(s, i, j, a, b):
         # thickness instead of fraying out along the diagonals.
         edge = any((x + dx, y + dy) not in cells
                    for dx, dy in ((2, 0), (-2, 0), (0, 1), (0, -1)))
-        s.put(x, y, P('lilac', 1) if edge else P('greige', 1))
+        s.put(x, y, P('lilac', 2) if edge else P('greige', 2))
     motif = Surface(s.w, s.h)                       # a simple iso motif,
     for ii in range(a):                             # one diamond per tile
         for jj in range(b):
             diamond(motif, p[0] + (ii - jj) * TW - 6,
                     p[1] + (ii + jj) * TH + 5, 12, P('greige', 0))
     for x, y in cells:                              # only on the field,
-        if motif.at(x, y) and s.at(x, y) == P('greige', 1):  # not the border
+        if motif.at(x, y) and s.at(x, y) == P('greige', 2):  # not the border
             s.put(x, y, P('lilac', 0))
     bottom = {}                                     # a sparse fringe, only
     for x, y in cells:                              # along the two front
@@ -678,16 +682,16 @@ def picture(s, p, side, span, kind='sunset'):
     for n in range(w):                              # the mount
         px(n, 0, P('cream', 0), h - 6)
 
-    if kind == 'sunset':                            # a dusk sky over hills
+    if kind == 'sunset':                            # a warm dusk over hills
         for n in range(w):
-            for row, role, step in ((0, 'sky1', 1), (3, 'lilac', 1),
-                                    (6, 'lilac', 0)):
+            for row, role, step in ((0, 'lilac', 1), (3, 'peach', 1),
+                                    (6, 'butter', 0)):
                 px(n, row, P(role, step), 3)
             hill = 4 + int(2 * math.sin(n / 3.5))
             px(n, h - 6 - hill, P('peri', 2), hill)
             px(n, h - 6 - hill, P('peri', 1))
-        for n in range(w // 2 - 2, w // 2 + 2):     # the moon
-            px(n, 4, P('cream', 0), 3)
+        for n in range(w // 2 - 2, w // 2 + 2):     # the low sun
+            px(n, 4, P('butter', 0), 3)
     elif kind == 'flower':                          # one bloom on a stem
         cx = w // 2
         px(cx, 8, P('green', 2), 7)
@@ -813,7 +817,13 @@ def sofa(s, i, j, length):
         for n, (x, y) in enumerate(iso_edge(start, 2, +1)):  # the two arms
             s.rect(x, y - SEAT - 9, 1, 9, P('oat', 2))
             s.put(x, y - SEAT - 9, P('oat', 1))
-    for k, role in enumerate(('lilac', 'peri', 'lilac')):    # the cushions
+    for n, (x, y) in enumerate(iso_edge(p, 2, +1)):     # a throw folded over
+        if 5 < n < 2 * TW - 5:                          # the near arm
+            s.rect(x, y - SEAT - 11, 1, 7, P('peach', 1))
+            s.rect(x, y - SEAT - 12, 1, 1, P('peach', 0))
+            if (n // 3) % 2:                            # its loose folds
+                s.rect(x, y - SEAT - 4, 1, 4, P('peach', 2))
+    for k, role in enumerate(('lilac', 'peach', 'peri')):    # the cushions
         if k >= length:
             break
         cx, cy = grid(i + 1, j + k, SEAT)
@@ -829,7 +839,7 @@ def bookshelf(s, i, j, length):
     H = 58
     iso_box(s, i, j, 1, length, H, 'cream')
     front = iso_edge((p[0] + TW, p[1] + TH), length, -1)
-    spines = ('lilac', 'peri', 'cream', 'wood', 'lilac', 'oat')
+    spines = ('lilac', 'peach', 'peri', 'butter', 'green', 'oat')
     for lvl in range(4):
         base = -8 - lvl * 13
         for n, (x, y) in enumerate(front):          # the recess, in shadow
@@ -887,18 +897,18 @@ def floor_lamp(s, i, j):
     for dy in range(-9, 4):                         # the round shade
         w = int(math.sqrt(max(0, 81 - dy * dy)))
         s.rect(cx - w, cy - 48 + dy, w * 2, 1,
-               P('cream', 0 if dy < -2 else 1))
-    s.rect(cx - 7, cy - 45, 14, 1, P('cream', 2))
+               P('butter', 0 if dy < -2 else 1))
+    s.rect(cx - 7, cy - 45, 14, 1, P('butter', 2))
 
 
 def cat_bed(s, i, j):
-    """A round periwinkle bed with a raised back and a cream cushion."""
+    """A round rose-pink bed with a raised back and a cream cushion."""
     p = (OX + (i - j) * TW, OY + (i + j) * TH)
-    iso_box(s, i, j, 1, 1, 4, 'peri')
+    iso_box(s, i, j, 1, 1, 4, 'pink')
     for n, (x, y) in enumerate(iso_edge(p, 1, +1)):
         if 4 < n < 28:
-            s.rect(x, y - 12, 1, 8, P('peri', 1))   # the raised back
-            s.put(x, y - 12, P('peri', 0))
+            s.rect(x, y - 12, 1, 8, P('pink', 1))   # the raised back
+            s.put(x, y - 12, P('pink', 0))
     diamond(s, p[0] - 10, p[1] - 1, 20, P('cream', 0))    # the cushion
 
 
@@ -929,9 +939,10 @@ def yarn(s, i, j):
         s.put(cx + 5 + k, cy - 1 + (k % 2), P('pink', 2))
 
 
-def pot_plant(s, i, j, big=True, up=0):
+def pot_plant(s, i, j, big=True, up=0, bloom=False):
     """A chunky pot with leaves fanning out in two greens. `up` lifts it
-    onto a surface - the top of the bookshelf, say."""
+    onto a surface - the top of the bookshelf, say; `bloom` puts a few
+    small flower heads on the taller stems."""
     cx, cy = grid(i, j, up)
     w, ph = (7, 12) if big else (4, 6)
     s.rect(cx - w, cy - ph, w * 2, ph, P('lilac', 1))
@@ -945,8 +956,13 @@ def pot_plant(s, i, j, big=True, up=0):
             ww = 2 if 2 < k < hgt - 2 else 1
             s.rect(cx + dx + int(lean * k * 0.25), cy - ph - 2 - k, ww, 1,
                    P('green', 0 if dx >= 0 else 1))
-        s.put(cx + dx + int(lean * hgt * 0.25), cy - ph - 2 - hgt,
-              P('green', 2))
+        tx, ty = cx + dx + int(lean * hgt * 0.25), cy - ph - 2 - hgt
+        s.put(tx, ty, P('green', 2))
+        if bloom and hgt > 12:                      # a flower on the tall
+            role = 'peach' if dx < 0 else 'butter'  # stems only
+            s.rect(tx - 1, ty - 3, 3, 3, P(role, 1))
+            s.rect(tx - 1, ty - 4, 3, 1, P(role, 0))
+            s.put(tx, ty - 3, P(role, 0))
 
 
 # --------------------------------------------------------- things on tops
@@ -1061,13 +1077,13 @@ def mug(s, i, j, up, dy=0):
     """A chunky mug, a little oversized, handle on the lit side."""
     x, y = grid(i, j, up)
     y += dy
-    s.rect(x - 4, y - 9, 8, 9, P('lilac', 1))
-    s.rect(x, y - 8, 4, 7, P('lilac', 0))
+    s.rect(x - 4, y - 9, 8, 9, P('butter', 1))
+    s.rect(x, y - 8, 4, 7, P('butter', 0))
     s.rect(x - 4, y - 10, 8, 2, P('cream', 0))      # the rim
     s.rect(x - 3, y - 9, 6, 1, P('wood', 1))        # the tea inside
-    s.rect(x - 4, y - 1, 8, 1, P('lilac', 2))
+    s.rect(x - 4, y - 1, 8, 1, P('butter', 2))
     for dx, dy, w, hh in ((4, -8, 2, 1), (5, -7, 2, 2), (4, -5, 2, 1)):
-        s.rect(x + dx, y + dy, w, hh, P('lilac', 2))
+        s.rect(x + dx, y + dy, w, hh, P('butter', 2))
 
 
 def clock(s, i, j, up, dy=0):
@@ -1186,14 +1202,13 @@ CAT_LEGEND = {
 # white pixel in its top-left corner, and the two are written from the
 # same template, so neither can drift into a slant or a side-eye.
 #
-# Below the chest, two cream paws peek out from under the ruff, each
-# with a toe line, and her tail comes round from the near flank and lies
-# across the front of them - cream where it leaves her body, fading out
-# to a light taupe at the tip. The tail is painted in the map rather
-# than laid over it: at this size an overlapping cream shape on a cream
-# chest has nothing to separate it, so it is the taupe itself that has
-# to carry the read.
-CAT_SHAPE = [
+# Her head is drawn straight at the viewer and is the one part of her
+# that is: the face is what she is for. Everything below the chin is
+# turned down the room's diagonal, and is generated rather than written
+# out, because the thing that has to be right there is a gradient and a
+# gradient drawn by hand at this size comes out as stripes.
+CAT_W = 21                           # her head is 18 wide, set 3 in
+CAT_HEAD = [
     '...1........1.....',   # ear tips
     '..212......212....',
     '.23p32....23p32...',
@@ -1206,81 +1221,84 @@ CAT_SHAPE = [
     '..677777m77776....',   # the mouth: centre high,
     '...6777m7m776.....',   # the two corners a step below it
     '.56766dddd66765...',   # the shadow under her chin, ruff either side
-    '.5577777777766....',   # chest
-    '445567777777766...',
-    '344556777777d554..',
-    '334455677777d5544.',
-    '.33455d7dd7dd5443.',   # the shadow the ruff throws on the paws
-    '..3456777577d4443.',   # paws
-    '...4567t757t64433.',   # a toe line on each
-    '....1223333444332.',   # the tail, laid across the front of them,
-    '...122223333333321',   # its tip curled up clear of her haunch
-    '....12222222222.1.',
 ]
+BODY_TOP = len(CAT_HEAD)
 
-# Where the light does not reach her. The room lights everything from
-# above and from the down-right plane, so her shadow runs along the
-# down-left side and under her chin. It is applied by stepping the same
-# ladder rather than by laying a grey over her: one step for s, two for
-# S, which keeps the shadow warm and costs the palette nothing.
-CAT_SHADE = [
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '.ss...............',
-    'SSss..............',
-    'SSSsss............',
-    'SSSssss...........',
-    'SSSssss...s.......',
-    '.SSSssss..s.......',
-    '...SSSsss.........',
-    '..................',
-    '..................',
-    '..................',
-]
-DARKER = {'7': '6', '6': '5', '5': '4', '4': '3', '3': '2'}
+# How far the body reaches either side of its spine, row by row. The two
+# sides differ, and that difference is the whole pose: the far side
+# carries the round haunch, which swells out and draws back in again,
+# while the near side runs almost straight down from the shoulder to the
+# paws. A silhouette does that work far better than any line drawn
+# inside one. Both lists are narrow at the top, where her shoulders have
+# to meet the chin, and widest where she meets the floor.
+CAT_CX, CAT_CY, CAT_RY = 10.0, 17.6, 6.6
+BODY_LEFT = [5.6, 6.9, 7.9, 8.6, 9.0, 9.2, 9.0, 8.6, 7.9, 7.0, 5.8]
+BODY_RIGHT = [6.4, 7.1, 7.5, 7.8, 7.9, 8.0, 8.2, 8.4, 8.3, 7.7, 6.5]
 
+# The light comes from above and from the down-right plane, the same as
+# everything else in the room, so it is mostly sideways: the near flank
+# keeps her lightest cream all the way down, and the haunch going away
+# steps off into taupe. Her volume is this ramp and nothing else - it is
+# read off the surface normal of the body it wraps, so it curves.
+CAT_LIGHT = (0.80, -0.60)
+CAT_BANDS = ((0.40, '7'), (0.00, '6'), (-0.40, '5'), (-0.72, '4'), (-9, '3'))
 
-def _step(ch, n):
-    for _ in range(n):
-        ch = DARKER.get(ch, ch)
-    return ch
+# The tail leaves her far hip and runs down the near edge of the square
+# she is sitting on - two across, one down, the stair every edge in this
+# room runs on - then round the front to stop beside her paws. It is the
+# darkest thing on her, because it crosses her own chest and at this size
+# nothing but a difference in value will separate the two.
+TAIL_ROOT = [(2, 18), (4, 19), (6, 20), (8, 21)]
+TAIL_LADDER = '1122233'
+PAWS = (14, 19)
+EYE_ROWS = (5, 6, 7)                 # the three rows both eyes sit in
 
 
-TAIL_ROWS = (19, 20, 21)             # the three rows her tail lies in
-EYE_ROWS = (5, 6, 7)                 # and the three both eyes sit in
+def cat_body(tip):
+    """The rows below her chin, with `tip` the last two steps of the tail."""
+    body = [['.'] * CAT_W for _ in BODY_LEFT]
+    for n, (lw, rw) in enumerate(zip(BODY_LEFT, BODY_RIGHT)):
+        y = BODY_TOP + n
+        for x in range(CAT_W):
+            dx = x + 0.5 - CAT_CX
+            nx = dx / (lw if dx < 0 else rw)
+            if abs(nx) > 1.0:            # the row lists are the silhouette;
+                continue                 # the ellipse only bends the light
+            ny = (y + 0.5 - CAT_CY) / CAT_RY
+            m = math.sqrt(min(1.0, nx * nx + ny * ny)) or 1e-6
+            t = ((nx / m) * CAT_LIGHT[0] + (ny / m) * CAT_LIGHT[1])
+            t *= min(1.0, m * 1.5)
+            for edge, ch in CAT_BANDS:
+                if t > edge:
+                    body[n][x] = ch
+                    break
 
+    def put(x, y, ch):
+        if 0 <= x < CAT_W and BODY_TOP <= y < BODY_TOP + len(body):
+            body[y - BODY_TOP][x] = ch
 
-def _swish(row, d):
-    """Move a tail row's tip end `d` pixels sideways, holding the root.
+    for n, (x, y) in enumerate(TAIL_ROOT + list(tip)):
+        ch = TAIL_LADDER[min(len(TAIL_LADDER) - 1, n)]
+        for dx in (0, 1):
+            for dy in (0, 1):
+                put(x + dx, y + dy, ch)
 
-    The band slides whole and the root end is then filled back in to the
-    flank it comes out of, rather than the length being resampled in
-    place. Resampling keeps the silhouette and only redistributes the
-    fade along it, which at this size is a change you cannot see; sliding
-    it moves the tip itself, so the swish reads from the outline.
-    """
-    xs = [x for x, c in enumerate(row) if c != '.']
-    if not xs or not d:
-        return row
-    lo, hi = min(xs), max(xs)
-    out = ['.'] * len(row)
-    for x in range(lo, hi + 1):
-        if 0 <= x + d < len(row):
-            out[x + d] = row[x]
-    if d < 0:                            # reaching out: the root stretches
-        for x in range(hi + d + 1, hi + 1):
-            out[x] = row[hi]
-    return ''.join(out)
+    # Both front paws as one block with a seam down it, rather than two
+    # shapes with a hole between them: at this size the gap between a
+    # cat's paws is the seam, and a real gap just punches the silhouette.
+    px, py = PAWS
+    for t in range(5):
+        put(px + t, py, '3')             # the ruff's shadow falling on them
+        put(px + t, py + 1, '7')
+        put(px + t, py + 2, 'm' if t in (1, 3) else '6')
+    for dy in range(3):
+        put(px + 2, py + dy, '3')        # the seam between the two
+
+    for r in body:                       # close any hole the overlays leave
+        for x in range(1, CAT_W - 1):
+            if r[x] == '.' and r[x - 1] != '.' and r[x + 1] != '.':
+                r[x] = r[x - 1]
+    return [''.join(r) for r in body]
 
 
 def _blink(row, y):
@@ -1292,21 +1310,13 @@ def _blink(row, y):
 
 
 def miso(swish=0, blink=False):
-    """`swish` sweeps the tail's tip that many pixels sideways; `blink`
-    shuts her eyes. Nothing else about her moves in either case."""
-    rows = []
-    for y, row in enumerate(CAT_SHAPE):
-        if swish and y in TAIL_ROWS:
-            row = _swish(row, swish)
-        if blink and y in EYE_ROWS:
-            row = _blink(row, y)
-        shade_row = CAT_SHADE[y]
-        out = ''
-        for x, ch in enumerate(row):
-            sh = shade_row[x]
-            out += _step(ch, 2 if sh == 'S' else 1 if sh == 's' else 0)
-        rows.append(out)
-    return from_map(rows, CAT_LEGEND)
+    """`swish` picks how far the tail's tip is laid out along the floor;
+    `blink` shuts her eyes. Nothing else about her moves in either case."""
+    rows = ['...' + r for r in CAT_HEAD]
+    if blink:
+        rows = [_blink(r, y) if y in EYE_ROWS else r
+                for y, r in enumerate(rows)]
+    return from_map(rows + cat_body(SWISH[swish]), CAT_LEGEND)
 
 
 # Her idle loop. The tail sweeps between the two ends and rests at each
@@ -1315,12 +1325,18 @@ def miso(swish=0, blink=False):
 # nearly all the time is spent stopped. The second sweep rests about
 # twice as long and she blinks in the middle of it, so the loop as a
 # whole never repeats itself at the same beat.
-# The rest pose is the tail wrapped in, which is where she sits when
-# nothing is happening; the sweep reaches the tip out along the floor and
-# brings it back. Going the other way would have to cut into the
-# silhouette under her haunch, and a notch there reads as a bite taken
-# out of her rather than as a tail.
-SWISH = (0, -1, -2, -3, -4)
+# The rest pose is the tail wrapped in, tip lifted beside her paws, which
+# is where she sits when nothing is happening; the sweep lays the tip down
+# and out along the floor and brings it back. Only the last two steps of
+# the tail move, so the root stays where it leaves her hip and the sweep
+# reads as the tip travelling rather than the whole tail sliding.
+SWISH = (
+    [(10, 21), (12, 20)],                   # wrapped, the tip lifted
+    [(11, 21), (13, 20)],
+    [(11, 21), (13, 21)],
+    [(12, 21), (14, 21)],
+    [(12, 21), (15, 21)],                   # laid out along the floor
+)
 SWEEP, WRAPPED, REACHED, SETTLED = 100, 700, 420, 1300
 BLINK = 110
 
@@ -1340,12 +1356,12 @@ def cat_idle():
         delays.append(ms)
 
     for n, rest in enumerate((WRAPPED, SETTLED)):
-        add(SWISH[0], rest)                     # wrapped round her paws
+        add(0, rest)                            # wrapped round her paws
         for k in (1, 2, 3):
-            add(SWISH[k], SWEEP)
-        add(SWISH[4], REACHED)                  # reached out along the floor
+            add(k, SWEEP)
+        add(4, REACHED)                     # reached out along the floor
         for k in (3, 2, 1):
-            add(SWISH[k], BLINK if n and k == 2 else SWEEP, blink=n and k == 2)
+            add(k, BLINK if n and k == 2 else SWEEP, blink=n and k == 2)
     return frames, delays
 
 
@@ -1412,10 +1428,15 @@ def room(cat=None):
         (11, lambda: (contact(s, 0, 7, 2, 3), obj(s, sofa, 0, 7, 3))),
         (11, lambda: obj(s, pot_plant, 11, 0, True)),
         (13, lambda: obj(s, yarn, 6, 7)),
-        (14, lambda: (foot_shadow(s, CAT_AT[0], CAT_AT[1], 9, 3),
+        # Two pools, the firm one first: the inner ellipse is where she
+        # touches the floor, the wider one is the light falling off around
+        # her. Both run about two across to one down, so the shadow sits
+        # on the floor's own diagonal instead of across it.
+        (14, lambda: (foot_shadow(s, CAT_AT[0], CAT_AT[1], 7, 3, 0.26),
+                      foot_shadow(s, CAT_AT[0], CAT_AT[1], 11, 5, 0.12),
                       s.blit(cat, grid(*CAT_AT)[0] - cat.w // 2,
                              grid(*CAT_AT)[1] - cat.h + 1))),
-        (22, lambda: obj(s, pot_plant, 11, 11, True)),
+        (22, lambda: obj(s, pot_plant, 11, 11, True, 0, True)),
     ]
     for _, fn in sorted(items, key=lambda t: t[0]):
         fn()
@@ -1499,10 +1520,10 @@ if __name__ == '__main__':
         write_png(p, r, scale)
         print('%s  %d B' % (p, os.path.getsize(p)))
     p = os.path.join(OUT, 'iso-cats.png')
-    write_png(p, cat_sheet(6), 1)
+    write_png(p, cat_sheet(4), 1)
     print('%s  %d B' % (p, os.path.getsize(p)))
     for name, (frames, delays), scale in (
-            ('cat-idle.gif', cat_idle(), 6),
+            ('cat-tail.gif', cat_idle(), 6),
             ('room-idle.gif', room_idle(), 3)):
         p = os.path.join(OUT, name)
         write_gif(p, frames, delays, scale=scale)
