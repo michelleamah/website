@@ -1157,14 +1157,22 @@ EYE_LIGHT = register('eyelight', '#FFFBF7')
 CAT_LEGEND = {
     '1': ('taupe', 2), '2': ('taupe', 1), '3': FADE_3,
     '4': ('taupe', 0), '5': FADE_5, '6': ('cat', 1), '7': ('cat', 0),
-    'd': ('cat', 2),
-    'E': ('eye', 3), 'w': EYE_LIGHT,
+    'd': ('cat', 2), 't': ('cat', 3),
+    'E': ('eye', 3), 'g': ('eye', 2), 'w': EYE_LIGHT,
     'n': ('nose', 2), 'm': ('taupe', 3), 'p': ('pink', 1),
 }
 
-# Each eye is one solid 3x2 block of the darkest green with a single
+# Each eye is one solid 3x3 block of the darkest green with a single
 # white pixel in its top-left corner, and the two are written from the
 # same template, so neither can drift into a slant or a side-eye.
+#
+# Below the chest, two cream paws peek out from under the ruff, each
+# with a toe line, and her tail comes round from the near flank and lies
+# across the front of them - cream where it leaves her body, fading out
+# to a light taupe at the tip. The tail is painted in the map rather
+# than laid over it: at this size an overlapping cream shape on a cream
+# chest has nothing to separate it, so it is the taupe itself that has
+# to carry the read.
 CAT_SHAPE = [
     '...1........1.....',   # ear tips
     '..212......212....',
@@ -1180,11 +1188,14 @@ CAT_SHAPE = [
     '.56766dddd66765...',   # the shadow under her chin, ruff either side
     '.5577777777766....',   # chest
     '445567777777766...',
-    '34455677777776665.',
-    '33445567777776654.',
-    '334455677767777544',
-    '.34455667776774334',
-    '...344455633445...',
+    '344556777777d554..',
+    '334455677777d5544.',
+    '.33455d7dd7dd5443.',   # the shadow the ruff throws on the paws
+    '..3456777577d4443.',   # paws
+    '...4567t757t64433.',   # a toe line on each
+    '....1223333444332.',   # the tail, laid across the front of them,
+    '...122223333333321',   # its tip curled up clear of her haunch
+    '....12222222222.1.',
 ]
 
 # Where the light does not reach her. The room lights everything from
@@ -1212,14 +1223,13 @@ CAT_SHADE = [
     'SSSssss...s.......',
     '.SSSssss..s.......',
     '...SSSsss.........',
+    '..................',
+    '..................',
+    '..................',
 ]
 DARKER = {'7': '6', '6': '5', '5': '4', '4': '3', '3': '2'}
 
-# The second build is the first one carried a step further down the same
-# ladder wherever it is already fading - more taupe through the crown,
-# the back and the tail - while her face, chest and paws, which sit at
-# the cream end, are left exactly where they are.
-DEEPEN = {'6': '5', '5': '4', '4': '3'}
+EYE_ROW = 7                          # the bottom row of both eyes
 
 
 def _step(ch, n):
@@ -1229,26 +1239,29 @@ def _step(ch, n):
 
 
 def miso(build='A'):
+    """`build` 'A' leaves both eyes one solid green; 'A-lit' lifts the
+    whole bottom row of each to the lighter green. All three pixels, so
+    the lighter step cannot read as a corner and bring the slant back."""
     rows = []
     for y, row in enumerate(CAT_SHAPE):
         shade_row = CAT_SHADE[y]
         out = ''
         for x, ch in enumerate(row):
-            if build == 'B':
-                ch = DEEPEN.get(ch, ch)
+            if build == 'A-lit' and y == EYE_ROW and ch == 'E':
+                ch = 'g'
             sh = shade_row[x]
             out += _step(ch, 2 if sh == 'S' else 1 if sh == 's' else 0)
         rows.append(out)
     return from_map(rows, CAT_LEGEND)
 
 
-CAT_BUILDS = ('A', 'B')
+CAT_BUILDS = ('A', 'A-lit')
 
 
 # ---------------------------------------------------------------- the room
 # (i, j): i runs along the right wall, j along the left wall.
 CAT_AT = (6, 6)
-CAT_BUILD = 'A'                      # which of the three sits in the room
+CAT_BUILD = 'A'                      # which of the two sits in the room
 
 
 def room():
@@ -1325,8 +1338,8 @@ def room():
 
 # ---------------------------------------------------------------- output
 def cat_sheet(scale=4):
-    """The three builds of her side by side, at 4x and again at 1x, so a
-    choice can be made at both the size she is drawn and the size she is
+    """Both eye treatments side by side, at 4x and again at 1x, so the
+    choice can be made at the size she is drawn and the size she is
     seen."""
     cats = [miso(k) for k in CAT_BUILDS]
     row = [(c, scale) for c in cats] + [(c, 1) for c in cats]
