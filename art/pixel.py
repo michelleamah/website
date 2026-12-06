@@ -1,16 +1,16 @@
 """Minimal pixel-art toolkit: palette, drawing surface, PNG writer.
 
 Standard library only - no Pillow, no build step. Every sprite in this project
-is built from the 39-colour palette below, so the whole room stays coherent.
+is built from the 43-colour palette below, so the whole room stays coherent.
 """
 
 import zlib
 import struct
 
 # ---------------------------------------------------------------- palette
-# 39 colours, grouped as shadow -> base -> highlight ramps.
+# 43 colours, grouped as shadow -> base -> highlight ramps.
 # (32 approved, plus a 4th skin tone, a blush, a dark eye, a terracotta
-# and a three-step cream for the sweater.)
+# a three-step cream for the sweater, and a daylight set for the room.)
 PALETTE = {
     'ink':    '#0c0a16',   # outlines, deepest shadow
     'paper':  '#f4f0ff',   # hover outline, brightest text
@@ -23,6 +23,11 @@ PALETTE = {
     'floor1': '#2b1e2e',   # floor wood
     'floor2': '#4a3642',
     'floor3': '#654c58',
+    'floor4': '#8a6a76',   # the same boards with the curtains open
+
+    'day1':   '#4e4274',   # the wall in daylight: shadow -> base ->
+    'day2':   '#6f62a0',   # highlight. The night wall is wall1-4; the room
+    'day3':   '#9b8fc4',   # swaps the shell to these and leaves the rest.
 
     'rose1':  '#5e2340',   # rug + pink sweater
     'rose2':  '#8e3a5d',
@@ -71,6 +76,18 @@ def _rgb(name):
 
 
 RGB = {k: _rgb(k) for k in PALETTE}
+
+
+def register(name, hexv):
+    """Add a colour at run time.
+
+    The isometric room carries a whole palette per variation, which would
+    swamp the list above, so those are registered by their module instead
+    and named '<variation>.<role>.<step>'.
+    """
+    PALETTE[name] = hexv
+    RGB[name] = _rgb(name)
+    return name
 
 
 # ---------------------------------------------------------------- surface
