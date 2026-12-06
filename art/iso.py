@@ -1158,7 +1158,7 @@ CAT_LEGEND = {
     '1': ('taupe', 2), '2': ('taupe', 1), '3': FADE_3,
     '4': ('taupe', 0), '5': FADE_5, '6': ('cat', 1), '7': ('cat', 0),
     'd': ('cat', 2), 't': ('cat', 3),
-    'E': ('eye', 3), 'g': ('eye', 2), 'w': EYE_LIGHT,
+    'E': ('eye', 3), 'w': EYE_LIGHT,
     'n': ('nose', 2), 'm': ('taupe', 3), 'p': ('pink', 1),
 }
 
@@ -1229,8 +1229,6 @@ CAT_SHADE = [
 ]
 DARKER = {'7': '6', '6': '5', '5': '4', '4': '3', '3': '2'}
 
-EYE_ROW = 7                          # the bottom row of both eyes
-
 
 def _step(ch, n):
     for _ in range(n):
@@ -1238,30 +1236,22 @@ def _step(ch, n):
     return ch
 
 
-def miso(build='A'):
-    """`build` 'A' leaves both eyes one solid green; 'A-lit' lifts the
-    whole bottom row of each to the lighter green. All three pixels, so
-    the lighter step cannot read as a corner and bring the slant back."""
+def miso():
     rows = []
     for y, row in enumerate(CAT_SHAPE):
         shade_row = CAT_SHADE[y]
         out = ''
         for x, ch in enumerate(row):
-            if build == 'A-lit' and y == EYE_ROW and ch == 'E':
-                ch = 'g'
             sh = shade_row[x]
             out += _step(ch, 2 if sh == 'S' else 1 if sh == 's' else 0)
         rows.append(out)
     return from_map(rows, CAT_LEGEND)
 
 
-CAT_BUILDS = ('A', 'A-lit')
-
 
 # ---------------------------------------------------------------- the room
 # (i, j): i runs along the right wall, j along the left wall.
 CAT_AT = (6, 6)
-CAT_BUILD = 'A'                      # which of the two sits in the room
 
 
 def room():
@@ -1296,7 +1286,7 @@ def room():
     # Everything that stands on the floor, with the depth it sits at. They
     # are drawn back to front, so adding a piece never means working out by
     # hand what covers what. The middle of the floor is deliberately bare.
-    cat = miso(CAT_BUILD)
+    cat = miso()
     items = [
         (3, lambda: (obj(s, bookshelf, 0, 1, 3),
                      obj(s, collectibles, 0, 1, 3),
@@ -1338,10 +1328,9 @@ def room():
 
 # ---------------------------------------------------------------- output
 def cat_sheet(scale=4):
-    """Both eye treatments side by side, at 4x and again at 1x, so the
-    choice can be made at the size she is drawn and the size she is
-    seen."""
-    cats = [miso(k) for k in CAT_BUILDS]
+    """Her at 4x and again at 1x, so she can be judged at the size she is
+    drawn and the size she is seen."""
+    cats = [miso()]
     row = [(c, scale) for c in cats] + [(c, 1) for c in cats]
     pad, gap = 18, 20
     blocks = []
