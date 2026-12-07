@@ -68,6 +68,31 @@ def diamond(s, x, y, w, c):
         s.rect(x + w // 2 - half, y + i, half * 2, 1, c)
 
 
+def add_role(name, ramp):
+    """Register a ramp of my own alongside the imported ones. Pal builds
+    its tables once at import, so putting a ramp into RAMPS afterwards
+    gets the colours but none of the outlining - every step has to be
+    entered into out_of, out_dark and sunlit by hand or the material
+    draws with no edge at all."""
+    RAMPS[name] = ramp
+    for n, hexv in enumerate(ramp):
+        register('B.%s.%d' % (name, n), hexv)
+    deep = register('B.%s.4' % name, mix(ramp[3], DEEP, 0.5))
+    for n in range(4):
+        k = 'B.%s.%d' % (name, n)
+        P.out_of[k] = 'B.%s.3' % name
+        P.out_dark[k] = deep
+        P.sunlit[k] = derived(mix(ramp[n], iso.WARM, 0.42))
+
+
+# The sofa's own oat: the imported one is a cool ivory a couple of steps
+# off the cream walls and the cream desk, and at twice the size the sofa
+# is the largest single area in the room, so it was reading as a piece of
+# the wall. This one is warmer and its steps are further apart - 22 from
+# top to lit side, 54 to the shadow side, against 21 and 45 for the rest.
+add_role('oatw', ('#F7EFDF', '#E6D8C2', '#C9B79E', '#A08C75'))
+
+
 def ellipse(s, cx, cy, rx, ry, c):
     """A filled ellipse. Round props - a seat, a mug, a pot - are round,
     and a diamond is not; at this size the difference shows."""
@@ -77,6 +102,65 @@ def ellipse(s, cx, cy, rx, ry, c):
             continue
         half = rx * math.sqrt(max(0.0, 1 - dy * dy))
         s.rect(int(round(cx - half)), y, max(1, int(round(half * 2))), 1, c)
+
+
+HEART = ('..XX...XX..',
+         '.XXXX.XXXX.',
+         'XXXXXXXXXXX',
+         'XXXXXXXXXXX',
+         '.XXXXXXXXX.',
+         '..XXXXXXX..',
+         '...XXXXX...',
+         '....XXX....',
+         '.....X.....')
+
+
+def pillow(s, cx, cy, w, h, role, heart=None):
+    """A soft throw pillow, drawn face-on in screen space rather than as a
+    little box on the grid.
+
+    A cushion built out of iso_box is a block with a stair-stepped top,
+    and no amount of shading makes a block soft. This is a superellipse -
+    a square with its corners pinched in - shaded from a highlight set
+    off to the lit side so it reads round, with a seam run inside the
+    rim and the rim itself a step darker.
+
+    `heart` prints a heart on it in that role. Drawn AS a heart, from the
+    implicit curve, it came out a ring with two ears: at twenty pixels
+    across the lobes and the point want more rows than the shading needs
+    to read round, and the two cannot both have them. A heart printed on
+    a square pillow is legible at 1x, which the heart-shaped one was not.
+    """
+    for yy in range(-h - 2, h + 3):
+        for xx in range(-w - 2, w + 3):
+            nx, ny = xx / float(w), yy / float(h)
+            k = abs(nx) ** 2.8 + abs(ny) ** 2.8
+            if k > 0.96:
+                continue                 # 0.96, not 1: at exactly 1 the
+            d = math.sqrt((nx - 0.26) ** 2 + (ny - 0.20) ** 2) / 1.3
+            if k > 0.88:                 # four axis points stick out one
+                c = H(role, 2, 3)        # pixel each and read as spikes
+            elif 0.58 < k < 0.70:
+                c = P(role, 2)                          # the seam
+            elif d < 0.28:
+                c = P(role, 0)                          # the puffy middle
+            elif d < 0.50:
+                c = H(role, 0, 1)
+            elif d < 0.74:
+                c = P(role, 1)
+            else:
+                c = H(role, 1, 2)
+            s.put(cx + xx, cy + yy, c)
+    if not heart:
+        return
+    hw, hh = len(HEART[0]), len(HEART)
+    for n, row in enumerate(HEART):
+        for m, ch in enumerate(row):
+            if ch == 'X':
+                x, y = cx - hw // 2 + m, cy - hh // 2 + n
+                s.put(x, y, P(heart, 1) if n else P(heart, 0))
+                if n > 1 and m < hw // 2 - 1:           # lit from the same
+                    s.put(x, y, H(heart, 1, 2))         # side as the pillow
 
 
 def iso_edge(p0, steps, dx):
@@ -380,9 +464,9 @@ def computer(s, i, j, up, dy=0):
         s.rect(x + 8 + t * 2, y - 5 + (t * t) // 5, 2, 2, P('slab', 1))
     s.rect(x - 3, y - 24, 3, 18, H('cream', 0, 1))      # the neck
     s.rect(x, y - 24, 3, 18, P('cream', 2))
-    diamond(s, x - 20, y - 6, 40, P('cream', 2))        # the base
-    diamond(s, x - 20, y - 10, 40, H('cream', 0, 1))
-    diamond(s, x - 16, y - 12, 32, P('cream', 0))
+    ellipse(s, x, y - 4, 11, 5, P('cream', 2))          # the foot: about
+    ellipse(s, x, y - 6, 11, 5, H('cream', 0, 1))       # the neck's width
+    ellipse(s, x + 2, y - 7, 7, 3, P('cream', 0))       # and a few more
 
 
 # --------------------------------------------------------------- the chair
@@ -714,6 +798,7 @@ def tint(c, strength):
 
 
 def glow(s, cx, cy, bands):
+    cx, cy = int(cx), int(cy)   # grid() is continuous; a band is not
     """A light pool in solid concentric bands, each pixel warmed once by
     the strongest band that reaches it."""
     best = {}
@@ -1145,7 +1230,11 @@ def bed(s, i, j, length):
                 s.put(x - 2 * t, y + t, H('cream', 0, 1))
 
     for k in range(2):                              # two pillows, on the
-        pi = i + 0.22 + k * 1.42                    # bare mattress
+        pi = i + 0.14 + k * 1.42                    # bare mattress,
+                                                    # evenly inset at both
+                                                    # ends rather than
+                                                    # pushed toward the
+                                                    # nightstand
         pj = j + 0.18
         px = OX + int((pi - pj) * TW)
         py = OY + int((pi + pj) * TH) - 28
@@ -1187,63 +1276,65 @@ SEAT = 24
 
 
 def sofa(s, i, j, length):
-    """An oat two-seater along the left wall, built as five boxes - seat,
-    back, two arms - plus three throw cushions tipped against the back.
+    """An oat two-seater along the left wall: a base, two seat cushions,
+    a back that runs between the arms, the two arms, and three throw
+    pillows leaning on the back.
 
-    It used to be two tiles deep with half-tile cushions standing thirty
-    pixels tall on it, which at this size is a daybed with a row of
-    suitcases on it. A sofa is shallower than it is long, its back is
-    about twice the height of its arms, and the cushions are smaller than
-    the space they sit in.
+    The back used to span the whole length and so stuck out past the
+    outer face of each arm. It runs between their inner edges now, which
+    is where a sofa's back is.
     """
-    DEPTH, BACK, ARM, BACK_T, ARM_D = 1.7, 42, 15, 0.38, 0.4
-    iso_box(s, i, j, DEPTH, length, SEAT, 'oat', foot=3)
-    p = (OX + (i - j) * TW, OY + (i + j) * TH)
-    for n, (x, y) in enumerate(iso_edge((p[0] + 2 * 6, p[1] + 6 - SEAT),
-                                        length, -1)):
-        s.rect(x, y, 1, 5, P('oat', 2))             # the back's shadow on
-    mid = (OX + int((i - j - length / 2.0) * TW),   # and one seam across
-           OY + int((i + j + length / 2.0) * TH) - SEAT)
-    for n, (x, y) in enumerate(iso_edge(mid, DEPTH, +1)):
-        if n > 7:                                   # it, between the two
-            s.put(x, y, P('oat', 2))                # seat cushions
-    iso_box(s, i, j, BACK_T, length, BACK, 'oat', up=SEAT)
-    for n, (x, y) in enumerate(iso_edge((p[0], p[1] - SEAT - BACK),
-                                        length, -1)):
+    DEPTH, BASE, BACK, ARM, BACK_T, ARM_D = 1.7, 18, 48, 21, 0.38, 0.4
+    R = 'oatw'
+    inner_j, inner_len = j + ARM_D, length - 2 * ARM_D
+    iso_box(s, i, j, DEPTH, length, BASE, R, foot=3)
+    iso_box(s, i, inner_j, BACK_T, inner_len, BACK, R, up=BASE)
+    bp = (OX + int((i - inner_j) * TW), OY + int((i + inner_j) * TH))
+    for n, (x, y) in enumerate(iso_edge((bp[0], bp[1] - BASE - BACK),
+                                        inner_len, -1)):
         if n % 31 == 15:                            # stitching down it
-            s.rect(x + 3, y + 7, 1, BACK - 16, P('oat', 2))
+            s.rect(x + 3, y + 7, 1, BACK - 16, P(R, 2))
+
+    ci = i + BACK_T
+    cd = DEPTH - BACK_T - 0.04
+    for k in range(2):                              # two seat cushions,
+        cj = inner_j + 0.04 + k * inner_len / 2.0   # with a seam and
+        cdep = inner_len / 2.0 - 0.08
+        iso_box(s, ci, cj, cd, cdep, 7, R, up=BASE)
+        cx = OX + int((ci - cj) * TW)
+        cy = OY + int((ci + cj) * TH) - BASE - 7
+        # The puff: the same top inset three rows straight down, which on
+        # a 2:1 grid is one step in along BOTH edges at once. Offset in x
+        # instead and it lands off the stair and shows a hard corner.
+        iso_slab(s, (cx, cy + 3), cd - 0.2, int(cdep * TW / 2) - 3,
+                 H(R, 0, 1))
+    for n, (x, y) in enumerate(iso_edge((bp[0] + 2 * 6, bp[1] + 6 - BASE - 7),
+                                        inner_len, -1)):
+        s.rect(x, y, 1, 5, P(R, 2))                 # the back's shadow
+
     for cj in (j, j + length - ARM_D):              # the two arms
-        iso_box(s, i, cj, DEPTH, ARM_D, ARM, 'oat', up=SEAT, foot=2)
+        iso_box(s, i, cj, DEPTH, ARM_D, ARM, R, up=BASE, foot=2)
 
-    # Three cushions, each a little box sunk into the seat and tipped
-    # back: the lean is a thin slab laid off the top edge toward the
-    # back, which is the only way to tilt anything on a 2:1 grid without
-    # dropping a row and leaving a white line across it.
-    roles = ('lilac', 'butter', 'peri')
-    CW, CD, CH = 0.56, 0.62, 19
-    ci = i + BACK_T + 0.03
-    span = length - 2 * ARM_D
-    step = (span - CD) / (len(roles) - 1.0) - 0.05
-    for k, role in enumerate(roles):
-        cj = j + ARM_D + 0.1 + k * step
-        iso_box(s, ci, cj, CW, CD, CH, role, up=SEAT - 3)
+    # The three pillows, leaning on the back: each one gets a dark band
+    # on the back behind it and a pool on the seat under it, which is
+    # what makes it press into the sofa rather than hover in front of it.
+    for k, (role, heart) in enumerate((('lilac', None), ('peach', 'pink'),
+                                       ('peri', None))):
+        cj = inner_j + inner_len * (0.17 + 0.33 * k)
         bx = OX + int((ci - cj) * TW)
-        by = OY + int((ci + cj) * TH) - SEAT + 3 - CH
-        iso_slab(s, (bx - 6, by - 3), CW, 3, P(role, 0))     # the tip back
-        for n, (x, y) in enumerate(iso_edge((bx, by + 5), CW, +1)):
-            if n in (6, 7):                         # one crease down each
-                for t in range(7):
-                    s.put(x - 2 * t, y + t + 7, H(role, 1, 2))
+        by = OY + int((ci + cj) * TH) - BASE - 7
+        for yy in range(-15, 16):                   # where it presses in:
+            for xx in range(-16, 17):               # its own shape, four
+                nx, ny = xx / 15.0, yy / 14.0       # pixels bigger and
+                if abs(nx) ** 2.8 + abs(ny) ** 2.8 <= 0.96:   # pushed to
+                    s.put(bx - 2 + xx, by - 8 + yy, P(R, 2))  # the shadow
+        pillow(s, bx + 2, by - 11, 11, 10, role, heart)       # side
 
-    # The blanket over the near arm: a fold along its top and a short
-    # fall down the room side of it, rather than a flat sheet lying on
-    # top, which from here is a peach rectangle and nothing else.
+    # The blanket over the near arm, laid along it two steps in so the
+    # arm's own top still shows round it.
     aj = j + length - ARM_D
-    ax = OX + int((i - aj) * TW) - 4               # two steps down-left
-    ay = OY + int((i + aj) * TH) - SEAT - ARM + 2   # along the arm, so the
-                                                    # arm's own top shows
-    # Along the arm, not across the room: swept the other way this came
-    # off the end as a ribbon forty pixels out in mid-air.
+    ax = OX + int((i - aj) * TW) - 4
+    ay = OY + int((i + aj) * TH) - BASE - ARM + 2
     iso_slab(s, (ax, ay), DEPTH - 0.45, 4, P('peach', 0), P('peach', 1),
              h=7)
     for n, (x, y) in enumerate(iso_edge((ax, ay), DEPTH - 0.45, +1)):
@@ -1253,52 +1344,83 @@ def sofa(s, i, j, length):
 
 
 def floor_lamp(s, i, j):
-    """A slim lamp with a round butter shade."""
+    """A slim lamp with a round weighted base, a pole with a highlight
+    down one side, and a tapered butter shade: light along its top, mid
+    tone across the front, a darker face on the shaded side, and the
+    inner rim glowing at the mouth."""
     cx, cy = grid(i, j)
-    s.rect(cx - 10, cy - 6, 20, 6, P('cream', 3))   # the base
-    s.rect(cx - 8, cy - 10, 16, 4, P('cream', 0))
-    s.rect(cx - 10, cy - 8, 20, 2, P('cream', 1))
-    s.rect(cx - 2, cy - 88, 3, 82, P('cream', 1))   # the stem
-    s.rect(cx + 1, cy - 88, 2, 82, P('cream', 2))
-    for dy in range(-18, 8):                        # the round shade
-        w = int(math.sqrt(max(0, 324 - dy * dy)))
-        s.rect(cx - w, cy - 96 + dy, w * 2, 1,
-               P('butter', 0 if dy < -4 else 1))
-        s.rect(cx - w, cy - 96 + dy, (w * 2) // 5, 1,
-               P('butter', 1 if dy < -4 else 2))    # the shade's far side
-        if dy > 2:                                  # the warm mouth of it
-            s.rect(cx - w + 2, cy - 96 + dy, w * 2 - 4, 1, P('butter', 0))
-    s.rect(cx - 15, cy - 90, 30, 2, P('butter', 2))
+    pool(s, cx, cy, 22, 11, 0.22)
+    for t in range(9):                              # the weighted base
+        r = 17 - t * 4 // 5
+        ellipse(s, cx, cy - 2 - t, r, max(2, r // 2),
+                P('cream', 2) if t < 4 else P('cream', 1))
+    ellipse(s, cx, cy - 11, 13, 6, H('cream', 0, 1))
+    ellipse(s, cx + 3, cy - 12, 8, 4, P('cream', 0))
+    s.rect(cx - 2, cy - 100, 2, 90, P('cream', 2))  # the pole
+    s.rect(cx, cy - 100, 1, 90, H('cream', 0, 1))
+    s.rect(cx + 1, cy - 100, 1, 90, P('cream', 0))
+
+    TOPR, BOTR, SH, TY = 13, 21, 30, 132
+    for n in range(SH):                             # the shade, tapered
+        r = int(TOPR + (BOTR - TOPR) * n / float(SH - 1))
+        y = cy - TY + n
+        s.rect(cx - r, y, 2 * r, 1, P('butter', 1))         # the front
+        s.rect(cx - r, y, (2 * r) // 3, 1, P('butter', 2))  # the dark side
+        s.rect(cx + r - (2 * r) // 4, y, (2 * r) // 4, 1, H('butter', 0, 1))
+    ellipse(s, cx, cy - TY + 1, TOPR, TOPR // 2, P('butter', 0))
+    ellipse(s, cx, cy - TY + SH - 1, BOTR, BOTR // 3, P('butter', 2))
+    ellipse(s, cx, cy - TY + SH - 2, BOTR - 3, (BOTR - 3) // 4,
+            P('butter', 0))                         # the rim, lit inside
 
 
 def cat_bed(s, i, j):
-    """A round rose-pink bed with a raised back and a cream cushion."""
-    p = (OX + (i - j) * TW, OY + (i + j) * TH)
-    iso_box(s, i, j, 1, 1, 9, 'pink', foot=2)
-    for n, (x, y) in enumerate(iso_edge(p, 1, +1)):
-        if 8 < n < 56:
-            s.rect(x, y - 26, 1, 17, P('pink', 1))  # the raised back
-            s.rect(x, y - 26, 1, 3, P('pink', 0))
-            s.rect(x, y - 23, 1, 3, P('pink', 3))   # its rim, inside
-    diamond(s, p[0] - 21, p[1] - 5, 42, P('pink', 3))     # the hollow,
-    diamond(s, p[0] - 21, p[1] - 2, 42, P('cream', 0))    # then the cushion
-    diamond(s, p[0] - 15, p[1] + 2, 30, P('cream', 2))
-    diamond(s, p[0] - 9, p[1] + 5, 18, H('cream', 0, 1))
+    """A round plush bed: a thick puffy rim like a doughnut, shaded
+    darker round the inside of it, with a cream cushion sunk in the
+    middle. It used to be a square tray with a wall at the back."""
+    cx, cy = grid(i, j)
+    pool(s, cx, cy, 28, 14, 0.2)
+    RX, RY, RIM = 26, 13, 9
+    for t in range(RIM + 1):                        # the side of the rim
+        ellipse(s, cx, cy - 3 - t, RX, RY,
+                P('pink', 2) if t < RIM - 2 else P('pink', 1))
+    ty = cy - 3 - RIM
+    ellipse(s, cx, ty, RX, RY, P('pink', 1))        # its top, and the
+    ellipse(s, cx + 6, ty - 1, RX - 9, RY - 4, H('pink', 0, 1))  # lit half
+    ellipse(s, cx + 11, ty - 1, RX - 17, RY - 7, P('pink', 0))
+    ellipse(s, cx, ty + 1, RX - 11, RY - 5, P('pink', 3))   # the hollow
+    ellipse(s, cx, ty + 3, RX - 13, RY - 6, P('cream', 1))  # the cushion
+    ellipse(s, cx + 2, ty + 3, RX - 16, RY - 7, P('cream', 0))
+    for t in range(4):                              # a dent down it
+        s.put(cx - 7 + t * 2, ty + 4 + t // 2, H('cream', 0, 1))
 
 
 def bowl(s, i, j):
-    """The cat's bowl, with a rim that catches the light and kibble in it."""
+    """Two small round bowls on a mat - kibble in one, water in the
+    other. Both are ellipses with a rim that catches the light, not
+    boxes."""
     cx, cy = grid(i, j)
-    pool(s, cx, cy, 18, 9, 0.18)
-    s.rect(cx - 16, cy - 14, 32, 14, P('lilac', 1))     # the body
-    s.rect(cx, cy - 12, 14, 11, P('lilac', 0))          # its lit half
-    s.rect(cx - 18, cy - 19, 36, 6, P('lilac', 0))      # the rim
-    s.rect(cx - 16, cy - 17, 32, 3, P('lilac', 2))      # the hollow
-    s.rect(cx - 16, cy - 3, 32, 3, P('lilac', 2))
-    for dx, dy, w in ((-11, -20, 8), (-3, -22, 10), (6, -20, 8),
-                      (-7, -23, 6)):
-        s.rect(cx + dx, cy + dy, w, 4, P('wood', 1))
-        s.rect(cx + dx, cy + dy, w - 2, 2, P('wood', 0))
+    pool(s, cx, cy, 50, 25, 0.16)
+    # Wide enough that a bowl set back from the middle is still on it: a
+    # diamond narrows fast toward its top vertex, and at the first size
+    # the food bowl hung off the corner.
+    diamond(s, cx - 50, cy - 25, 100, P('greige', 2))       # the mat
+    diamond(s, cx - 47, cy - 23, 94, P('greige', 1))
+    diamond(s, cx - 40, cy - 19, 80, P('greige', 0))
+    for dx, dy, fill in ((-13, -6, 'wood'), (13, 6, 'peri')):
+        bx, by = cx + dx, cy + dy
+        for t in range(7):                          # the bowl's side
+            ellipse(s, bx, by - 2 - t, 12 - t // 3, 6 - t // 3,
+                    P('lilac', 2) if t < 4 else P('lilac', 1))
+        ellipse(s, bx, by - 9, 13, 6, P('lilac', 1))        # the rim
+        ellipse(s, bx + 3, by - 10, 9, 4, H('lilac', 0, 1))
+        ellipse(s, bx, by - 8, 9, 4, P('lilac', 3))         # the hollow
+        if fill == 'peri':
+            ellipse(s, bx, by - 8, 8, 3, P('peri', 1))      # water
+            ellipse(s, bx + 2, by - 9, 4, 2, P('peri', 0))
+        else:
+            for ox, oy in ((-4, -1), (0, -2), (3, 0), (-1, 1), (4, -3)):
+                s.rect(bx + ox, by - 9 + oy, 3, 2, P('wood', 1))
+                s.put(bx + ox, by - 9 + oy, P('wood', 0))
 
 
 def yarn(s, i, j):
@@ -1427,14 +1549,10 @@ def cat_idle():
 
 
 # -------------------------------------------------------------- the room
-SILL = 136                 # The window sits higher up the wall than it did.
-                           # The desk the step-1 round settled on is a real
-                           # desk height rather than the old squat one, and
-                           # the monitor on it reaches 135 px; at the old
-                           # sill the glass would have come out from behind
-                           # the screen. Everything else - bookshelf, sofa,
-                           # bed, headboard - is at the same fraction of the
-                           # wall as before.
+SILL = 88                  # just clear of the wainscot's cap rail, which
+GLASS = 112                # tops out at 81. The monitor stands in front of
+                           # the right-hand window at this height, which is
+                           # what a monitor on a desk under a window does.
 CAT_AT = (6, 6)
 
 
@@ -1452,18 +1570,18 @@ def room(cat=None):
 
     obj(s, fairy_lights, +1)
     obj(s, fairy_lights, -1)
-    obj(s, window, wall(2, +1, SILL), +1, 3, 76)
-    obj(s, curtain, wall(1.45, +1, SILL), +1, 36, 80)
-    obj(s, curtain, wall(4.95, +1, SILL), +1, 36, 80)
-    obj(s, curtain_rod, wall(1.3, +1, SILL + 84), +1, 156)
+    obj(s, window, wall(2, +1, SILL), +1, 3, GLASS)
+    obj(s, curtain, wall(1.45, +1, SILL - 10), +1, 36, GLASS + 16)
+    obj(s, curtain, wall(4.95, +1, SILL - 10), +1, 36, GLASS + 16)
+    obj(s, curtain_rod, wall(1.3, +1, SILL + GLASS + 10), +1, 156)
     obj(s, wall_shelf, wall(6.2, +1, 120), +1, 1)
     obj(s, picture, wall(0.3, +1, 128), +1, 1, 'sunset')
     obj(s, picture, wall(8, +1, 136), +1, 1, 'flower')
     obj(s, picture, wall(9.8, +1, 116), +1, 1, 'heart')
-    obj(s, window, wall(7, -1, SILL), -1, 3, 76)
-    obj(s, curtain, wall(6.45, -1, SILL), -1, 36, 80)
-    obj(s, curtain, wall(9.95, -1, SILL), -1, 36, 80)
-    obj(s, curtain_rod, wall(6.3, -1, SILL + 84), -1, 156)
+    obj(s, window, wall(7, -1, SILL), -1, 3, GLASS)
+    obj(s, curtain, wall(6.45, -1, SILL - 10), -1, 36, GLASS + 16)
+    obj(s, curtain, wall(9.95, -1, SILL - 10), -1, 36, GLASS + 16)
+    obj(s, curtain_rod, wall(6.3, -1, SILL + GLASS + 10), -1, 156)
     # Both of these used to sit behind the bookshelf, which is now twice
     # as tall in pixels. They go up the wall into the band between the
     # top of the shelf and the fairy lights, which is the only clear
@@ -1476,25 +1594,26 @@ def room(cat=None):
         (3, lambda: (obj(s, bookshelf, 0, 1, 3),
                      obj(s, collectibles, 0, 1, 3),
                      obj(s, pot_plant, 0, 1, False, 116))),
-        (3.5, lambda: obj(s, chair, 3.15, 0.9, 'under')),
         (4, lambda: (contact(s, 2, 0, 4, 1),
                      obj(s, desk, 2, 0, 4, 1),
                      glow(s, *grid(4, 0, 44), bands=((34, 0.12),
                                                      (20, 0.26))),
                      obj(s, keyboard, 2.95, 0.15, DESK_H, dy=8),
-                     desk_shadow(s, 3, 0.05, DESK_H, 22, 10, dy=-6),
-                     obj(s, computer, 3, 0.05, DESK_H, dy=-6),
+                     desk_shadow(s, 2.9, 0.1, DESK_H, 18, 8, dy=-6),
+                     obj(s, computer, 2.9, 0.1, DESK_H, dy=-6),
                      obj(s, deskplant, 5.2, -0.35, DESK_H, dy=-2),
                      obj(s, pencup, 4.8, -0.2, DESK_H, dy=-2),
                      obj(s, stickies, 5.05, -0.28, DESK_H, dy=2),
                      obj(s, mug, 4.1, -0.2, DESK_H, dy=2),
                      obj(s, mousepad, 4.4, 0.22, DESK_H, dy=8),
                      obj(s, steam, 4.1, -0.2, DESK_H, 0, dy=2))),
-        (4.4, lambda: obj(s, chair, 3.15, 0.9, 'back')),
+        (4.4, lambda: obj(s, chair, 3.75, 0.95)),
         (6, lambda: (contact(s, 6, 0, 3, 3.1), obj(s, bed, 6, 0, 3))),
-        (7, lambda: (obj(s, floor_lamp, 1, 6),
-                     glow(s, *grid(1, 6), bands=((62, 0.13),
-                                                 (38, 0.28))))),
+        (5.2, lambda: (glow(s, *wall(5.9, -1, 118),
+                            bands=((70, 0.14), (42, 0.26))),
+                       obj(s, floor_lamp, 0.25, 5.3),
+                       glow(s, *grid(0.25, 5.3), bands=((58, 0.12),
+                                                        (34, 0.26))))),
         (9, lambda: (contact(s, 9, 0, 1, 1), obj(s, bedside, 9, 0),
                      obj(s, clock, 9, 0, 28))),
         (11, lambda: (contact(s, 0, 7, 2, 3), obj(s, sofa, 0, 7, 3))),
@@ -1503,9 +1622,8 @@ def room(cat=None):
         # of the sofa - the end toward the front-left corner - standing on
         # the floor beside the arm with a tile between them, so neither
         # runs into the sofa or into the other.
-        (12.5, lambda: (contact(s, 0, 10, 1, 1),
-                        obj(s, cat_bed, 0.1, 10.3))),
-        (13, lambda: obj(s, bowl, 1.7, 10.75)),
+        (12.5, lambda: obj(s, cat_bed, 0.1, 10.3)),
+        (13, lambda: obj(s, bowl, 1.75, 10.6)),
         (13.5, lambda: obj(s, yarn, 6, 7)),
         (14, lambda: (foot_shadow(s, CAT_AT[0], CAT_AT[1], 14, 6, 0.26),
                       foot_shadow(s, CAT_AT[0], CAT_AT[1], 22, 10, 0.12),
@@ -1524,18 +1642,17 @@ def desk_corner(s, phase=0):
     """The desk, its chair and everything on it, in the room's own grid
     coordinates. Step 1's whole test: if this reads at 1x, the rest of
     the room can be drawn the same way."""
-    obj(s, chair, 3.15, 0.9, 'under')
     contact(s, 2, 0, 4, 1)
     obj(s, desk, 2, 0, 4, 1)
     obj(s, keyboard, 2.95, 0.15, DESK_H, dy=8)
-    desk_shadow(s, 3, 0.05, DESK_H, 22, 10, dy=-6)
-    obj(s, computer, 3, 0.05, DESK_H, dy=-6)
+    desk_shadow(s, 2.9, 0.1, DESK_H, 18, 8, dy=-6)
+    obj(s, computer, 2.9, 0.1, DESK_H, dy=-6)
     obj(s, deskplant, 5.2, -0.35, DESK_H, dy=-2)
     obj(s, pencup, 4.8, -0.2, DESK_H, dy=-2)
     obj(s, stickies, 5.05, -0.28, DESK_H, dy=2)
     obj(s, mug, 4.1, -0.2, DESK_H, dy=2)
     obj(s, mousepad, 4.4, 0.22, DESK_H, dy=8)
-    obj(s, chair, 3.15, 0.9, 'back')
+    obj(s, chair, 3.75, 0.95)
     obj(s, steam, 4.1, -0.2, DESK_H, phase, dy=2)
 
 
