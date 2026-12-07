@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Miso's Room</title>
+<meta name="description" content="An isometric pixel room you can poke at. Phase 1: hover, tooltips, and the switches that work.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600&family=Silkscreen&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/room/room.css">
+</head>
+<body>
+
+<header class="masthead">
+  <h1>MISO'S ROOM</h1>
+  <p>Hover anything. The lamp and both sets of curtains actually work.</p>
+</header>
+
+<div class="stage" id="stage">
+  <div class="tip" id="tip" aria-hidden="true"></div>
+  <div class="hello" id="hello" hidden>TRY CLICKING THINGS ✨</div>
+</div>
+
+<p class="legend">
+  <kbd>Tab</kbd> walks the room object by object,
+  <kbd>Enter</kbd> or <kbd>Space</kbd> uses the one you are on.
+</p>
+
+<p class="sr-only" id="say" role="status" aria-live="polite"></p>
+
+<script src="assets/room/room.js"></script>
+</body>
+</html>

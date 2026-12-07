@@ -2,9 +2,22 @@
 
 Standard library only - no Pillow, no build step.
 
-    cd art && python3 build.py
+    cd art && python3 build.py          # the character and cat sheets
+    cd art && python3 build_room.py     # the room, and its interaction data
 
-Writes the sheets to `../assets/pixel/` and regenerates `preview.html`.
+`build.py` writes the sheets to `../assets/pixel/` and regenerates
+`preview.html`.
+
+`build_room.py` writes `../assets/room/`: the room PNG, one small PNG per
+switchable state, a hover outline per object, and `regions.json`. Every
+one of those is **measured from the drawing code**, not typed in: an
+`obj(..., tag='mug')` call in `iso2.room()` files the surface it painted,
+and the mug's click area is those pixels. Move something in `iso2.py`,
+re-run `build_room.py`, and its hover outline and click area move with
+it. `room.html` reads the JSON and never names a coordinate.
+
+It takes a couple of minutes - it renders the room four times over and
+walks every pixel - so run it when the art changes, not on every reload.
 
 ## Files
 

@@ -455,12 +455,23 @@ def pool(s, cx, cy, rx, ry, strength=0.2):
                 s.put(x, y, shade(c, strength))
 
 
+# When this is a dict, every tagged obj() call files the surface it drew
+# under its tag. That is how the page gets its hit areas: they are
+# measured from the very draw that paints the object, so moving a thing
+# in room() moves its hover outline and its click area with it. Nothing
+# downstream ever types a pixel coordinate.
+_CAPTURE = None
+
+
 def obj(s, fn, *a, **kw):
     """Draw one object alone, outline it in its own colours, lay it down."""
+    tag = kw.pop('tag', None)
     tmp = Surface(s.w, s.h)
     fn(tmp, *a, **kw)
     outline_by_material(tmp)
     s.blit(tmp, 0, 0)
+    if _CAPTURE is not None and tag:
+        _CAPTURE.setdefault(tag, []).append(tmp)
 
 
 # ---------------------------------------------------------------- the desk
@@ -1923,11 +1934,18 @@ def sofa(s, i, j, length):
     arm(j + length - AT)                        # the near arm, last
 
 
-def floor_lamp(s, i, j):
+def floor_lamp(s, i, j, lit=True):
     """A slim lamp with a round weighted base, a pole with a highlight
     down one side, and a tapered butter shade: light along its top, mid
     tone across the front, a darker face on the shaded side, and the
-    inner rim glowing at the mouth."""
+    inner rim glowing at the mouth.
+
+    Switched off, the shade keeps its shape and loses its colour: it
+    goes to the room's own cream, which is what a paper shade looks
+    like with nothing behind it. Dimming the butter instead left it
+    looking like a lamp seen at dusk rather than a lamp that is off.
+    """
+    B = 'butter' if lit else 'cream'
     cx, cy = grid(i, j)
     pool(s, cx, cy, 22, 11, 0.22)
     for t in range(9):                              # the weighted base
@@ -1944,13 +1962,13 @@ def floor_lamp(s, i, j):
     for n in range(SH):                             # the shade, tapered
         r = int(TOPR + (BOTR - TOPR) * n / float(SH - 1))
         y = cy - TY + n
-        s.rect(cx - r, y, 2 * r, 1, P('butter', 1))         # the front
-        s.rect(cx - r, y, (2 * r) // 3, 1, P('butter', 2))  # the dark side
-        s.rect(cx + r - (2 * r) // 4, y, (2 * r) // 4, 1, H('butter', 0, 1))
-    ellipse(s, cx, cy - TY + 1, TOPR, TOPR // 2, P('butter', 0))
-    ellipse(s, cx, cy - TY + SH - 1, BOTR, BOTR // 3, P('butter', 2))
+        s.rect(cx - r, y, 2 * r, 1, P(B, 1))                # the front
+        s.rect(cx - r, y, (2 * r) // 3, 1, P(B, 2))         # the dark side
+        s.rect(cx + r - (2 * r) // 4, y, (2 * r) // 4, 1, H(B, 0, 1))
+    ellipse(s, cx, cy - TY + 1, TOPR, TOPR // 2, P(B, 0))
+    ellipse(s, cx, cy - TY + SH - 1, BOTR, BOTR // 3, P(B, 2))
     ellipse(s, cx, cy - TY + SH - 2, BOTR - 3, (BOTR - 3) // 4,
-            P('butter', 0))                         # the rim, lit inside
+            P(B, 0) if lit else P(B, 3))            # the rim, lit inside
 
 
 def cat_bed(s, i, j):
@@ -2328,11 +2346,42 @@ GLASS = 112                # tops out at 81. The monitor stands in front of
 CAT_AT = (6, 6)
 
 
-def room(cat=None):
+def drape(s, side, d_near, d_far, d_meet, mode, tag):
+    """One window's pair of curtains, open or drawn.
+
+    Open, each panel is a 36px bunch standing clear of the glass at its
+    own end. Drawn, the near panel runs on until it reaches the middle
+    and the far one starts from there, so the two meet over the glass
+    instead of one of them sliding through the other. Both are the same
+    curtain() - a drawn curtain is a wider bunch of the same cloth, not
+    a second sprite - so the folds, the creases and the gather at the
+    hem all carry over.
+    """
+    h, up = GLASS + 16, SILL - 10
+    if mode == 'closed':
+        near = int((d_meet - d_near) * TW) + 2
+        far = int((d_near + 36 / float(TW) + 3.5 - d_meet) * TW)
+        obj(s, curtain, wall(d_near, side, up), side, near, h, tag=tag)
+        obj(s, curtain, wall(d_meet, side, up), side,
+            max(36, far), h, tag=tag)
+    else:
+        obj(s, curtain, wall(d_near, side, up), side, 36, h, tag=tag)
+        obj(s, curtain, wall(d_far, side, up), side, 36, h, tag=tag)
+
+
+# The room's switchable state. The page sends one of these back when
+# something is toggled; room() is the only place that reads it, so a new
+# switch means a new key here and a branch below, not a second copy of
+# the room.
+STATE = {'lamp': True, 'curtain_r': 'open', 'curtain_l': 'open'}
+
+
+def room(cat=None, state=None):
     """The whole room, built on nothing rather than on a filled canvas:
     the beams, the contact shadows and the floor grain only paint where
     something already is, and on a filled page that test passes
     everywhere, so they would spray across the background."""
+    st = dict(STATE, **(state or {}))
     s = Surface(CANVAS_W, CANVAS_H)
     _SHADOWED.clear()
     shell(s)
@@ -2341,49 +2390,49 @@ def room(cat=None):
     # them goes dark, then the windows throw their light back over it.
     depth_bands(s)
     seam_ao(s)
-    beam(s, 2, 4, +1, 6)                        # the two windows, on the
-    beam(s, 7, 4, -1, 6)                        # floor
+    if st['curtain_r'] == 'open':               # the two windows, on the
+        beam(s, 2, 4, +1, 6)                    # floor - and a drawn
+    if st['curtain_l'] == 'open':               # curtain stops its own
+        beam(s, 7, 4, -1, 6)
     wall_ao(s, 0, -1, 2.9, 0, 164, 0.17)        # behind the bookshelf
     wall_ao(s, 0.1, +1, 1.0, 0, 70, 0.12)       # and behind the lamp
     wall_ao(s, 10.9, +1, 1.4, 0, 96, 0.13)      # and behind the monstera
     rug(s, 4, 4, 5, 5)
 
-    obj(s, window, wall(2, +1, SILL), +1, 3, GLASS)
-    obj(s, curtain, wall(1.45, +1, SILL - 10), +1, 36, GLASS + 16)
-    obj(s, curtain, wall(4.95, +1, SILL - 10), +1, 36, GLASS + 16)
+    obj(s, window, wall(2, +1, SILL), +1, 3, GLASS, tag='window_r')
+    drape(s, +1, 1.45, 4.95, 3.5, st['curtain_r'], 'curtain_r')
     obj(s, curtain_rod, wall(1.3, +1, SILL + GLASS + 10), +1, 156)
-    obj(s, wall_shelf, wall(6.1, +1, 118), +1, 1.3)
-    obj(s, picture, wall(0.3, +1, 128), +1, 1, 'sunset')
-    obj(s, picture, wall(8, +1, 136), +1, 1, 'flower')
-    obj(s, picture, wall(9.8, +1, 116), +1, 1, 'heart')
-    obj(s, window, wall(7, -1, SILL), -1, 3, GLASS)
-    obj(s, curtain, wall(6.45, -1, SILL - 10), -1, 36, GLASS + 16)
-    obj(s, curtain, wall(9.95, -1, SILL - 10), -1, 36, GLASS + 16)
+    obj(s, wall_shelf, wall(6.1, +1, 118), +1, 1.3, tag='wall_shelf')
+    obj(s, picture, wall(0.3, +1, 128), +1, 1, 'sunset', tag='picture')
+    obj(s, picture, wall(8, +1, 136), +1, 1, 'flower', tag='picture2')
+    obj(s, picture, wall(9.8, +1, 116), +1, 1, 'heart', tag='picture3')
+    obj(s, window, wall(7, -1, SILL), -1, 3, GLASS, tag='window_l')
+    drape(s, -1, 6.45, 9.95, 8.5, st['curtain_l'], 'curtain_l')
     obj(s, curtain_rod, wall(6.3, -1, SILL + GLASS + 10), -1, 156)
     # Both of these used to sit behind the bookshelf, which is now twice
     # as tall in pixels. They go up the wall into the band between the
     # top of the shelf and the fairy lights, which is the only clear
     # stretch of that wall.
-    obj(s, corkboard, wall(4.3, -1, 132), -1, 2)
+    obj(s, corkboard, wall(4.3, -1, 132), -1, 2, tag='corkboard')
     # Last of the wall, not first: the string hangs in front of the
     # glass, so it has to be painted over the windows and their rods
     # rather than under them.
-    obj(s, fairy_lights, +1)
-    obj(s, fairy_lights, -1)
+    obj(s, fairy_lights, +1, tag='fairy')
+    obj(s, fairy_lights, -1, tag='fairy')
 
     cat = cat or miso()
     items = [
         (3, lambda: (contact(s, 0, 1, 1, 2.8),
                      cast(s, 0, 1, 1.3, 3.0),
-                     obj(s, bookshelf, 0, 1, 2.8),
-                     obj(s, peonies, 0, 1.1, 154))),
+                     obj(s, bookshelf, 0, 1, 2.8, tag='bookshelf'),
+                     obj(s, peonies, 0, 1.1, 154, tag='peonies'))),
         # Shorter along the wall and deeper into the room: it ends just
         # past the mug now instead of running on to the bed, and the top
         # is nearly square, so the keyboard, mouse and mug sit on it with
         # room round them and the chair tucks under the front edge.
         (4, lambda: (contact(s, 1.1, 0, 4.1, 2.4),
                      cast(s, 1.1, 0, 4.3, 2.6),
-                     obj(s, desk, 1.1, 0, 4.1, 2.4),
+                     obj(s, desk, 1.1, 0, 4.1, 2.4, tag='desk'),
                      glow(s, *grid(3, 1, 44), bands=((34, 0.12),
                                                      (20, 0.26))),
                      # Straight out from the middle of the monitor: the
@@ -2391,11 +2440,11 @@ def room(cat=None):
                      # front of it" is more j at the SAME i, not the next
                      # tile along the wall. Mouse and pad at the same j,
                      # further along i, which is to the keyboard's right.
-                     obj(s, keyboard, 2.0, 1.55, DESK_H, dy=2),
+                     obj(s, keyboard, 2.0, 1.55, DESK_H, dy=2, tag='keyboard'),
                      desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6),
-                     obj(s, computer, 2.75, -0.15, DESK_H, dy=-6),
-                     obj(s, mug, 3.9, 0.1, DESK_H, dy=2),
-                     obj(s, mousepad, 2.98, 0.57, DESK_H, dy=2),
+                     obj(s, computer, 2.75, -0.15, DESK_H, dy=-6, tag='computer'),
+                     obj(s, mug, 3.9, 0.1, DESK_H, dy=2, tag='mug'),
+                     obj(s, mousepad, 2.98, 0.57, DESK_H, dy=2, tag='mousepad'),
                      obj(s, steam, 3.9, 0.1, DESK_H, 0, dy=2))),
         # The seat goes in BEFORE the desk and the back after it, so the
         # desktop laps over the front of the seat and the chair reads as
@@ -2413,37 +2462,39 @@ def room(cat=None):
         # tucked under, but not swallowed by the desk.
         (3.9, lambda: (contact(s, 2.21, 1.78, 1.2, 1.2, 0.2),
                        cast(s, 2.21, 1.78, 1.3, 1.3, 0.10, 0.3),
-                       obj(s, chair, 2.21, 1.78, 'under'))),
-        (4.6, lambda: obj(s, chair, 2.21, 1.78, 'back')),
+                       obj(s, chair, 2.21, 1.78, 'under', tag='chair'))),
+        (4.6, lambda: obj(s, chair, 2.21, 1.78, 'back', tag='chair')),
         (6, lambda: (contact(s, 6.7, 0, 3, 3.1), cast(s, 6.7, 0, 3.2, 3.3),
-                     obj(s, bed, 6.7, 0, 3))),
-        (5.2, lambda: (glow(s, *wall(5.9, -1, 118),
-                            bands=((70, 0.14), (42, 0.26))),
+                     obj(s, bed, 6.7, 0, 3, tag='bed'))),
+        (5.2, lambda: (st['lamp'] and glow(s, *wall(5.9, -1, 118),
+                                          bands=((70, 0.14), (42, 0.26))),
                        contact(s, -0.2, 4.9, 0.9, 0.9, 0.2),
                        cast(s, -0.2, 4.9, 1.0, 1.0, 0.11, 0.35),
-                       obj(s, floor_lamp, 0.25, 5.3),
-                       glow(s, *grid(0.25, 5.3), bands=((58, 0.12),
-                                                        (34, 0.26))))),
+                       obj(s, floor_lamp, 0.25, 5.3, st['lamp'],
+                           tag='lamp'),
+                       st['lamp'] and glow(s, *grid(0.25, 5.3),
+                                           bands=((58, 0.12),
+                                                  (34, 0.26))))),
         (9, lambda: (contact(s, 9.8, 0, 1, 1), cast(s, 9.8, 0, 1.2, 1.2),
-                     obj(s, bedside, 9.8, 0),
-                     obj(s, clock, 9.85, 0.08, 46))),
+                     obj(s, bedside, 9.8, 0, tag='bedside'),
+                     obj(s, clock, 9.85, 0.08, 46, tag='alarm_clock'))),
         (11, lambda: (contact(s, 0, 7, 2, 3), cast(s, 0, 7, 2.2, 3.2),
-                      obj(s, sofa, 0, 7, 3))),
+                      obj(s, sofa, 0, 7, 3, tag='sofa'))),
         # Off the wall and a tile in from the nightstand: a monstera
         # spreads nearly two tiles across, and against j = 0 its leaves
         # ran off the right edge of the canvas entirely.
         (12, lambda: (contact(s, 10.9, 0, 0.9, 0.9, 0.2),
                       cast(s, 10.9, 0, 1.0, 1.0, 0.11, 0.35),
-                      obj(s, monstera, 11.2, 0.25))),
+                      obj(s, monstera, 11.2, 0.25, tag='monstera'))),
         # The cat's bed and bowl, moved off the back wall to the near end
         # of the sofa - the end toward the front-left corner - standing on
         # the floor beside the arm with a tile between them, so neither
         # runs into the sofa or into the other.
         (12.5, lambda: (contact(s, -0.4, 9.8, 1.1, 1.1, 0.19),
                         cast(s, -0.4, 9.8, 1.2, 1.2, 0.10, 0.35),
-                        obj(s, cat_bed, 0.1, 10.3))),
-        (13, lambda: obj(s, bowl, 1.75, 10.6)),
-        (13.5, lambda: obj(s, yarn, 6, 7)),
+                        obj(s, cat_bed, 0.1, 10.3, tag='cat_bed'))),
+        (13, lambda: obj(s, bowl, 1.75, 10.6, tag='bowl')),
+        (13.5, lambda: obj(s, yarn, 6, 7, tag='yarn')),
         (14, lambda: (foot_shadow(s, CAT_AT[0], CAT_AT[1], 14, 6, 0.26),
                       foot_shadow(s, CAT_AT[0], CAT_AT[1], 22, 10, 0.12),
                       s.blit(cat, grid(*CAT_AT)[0] - cat.w // 2,
@@ -2462,14 +2513,14 @@ def desk_corner(s, phase=0):
     the room can be drawn the same way."""
     contact(s, 1.1, 0, 4.1, 2.4)
     contact(s, 2.21, 1.78, 1.2, 1.2, 0.2)
-    obj(s, chair, 2.21, 1.78, 'under')
-    obj(s, desk, 1.1, 0, 4.1, 2.4)
-    obj(s, keyboard, 2.0, 1.55, DESK_H, dy=2)
+    obj(s, chair, 2.21, 1.78, 'under', tag='chair')
+    obj(s, desk, 1.1, 0, 4.1, 2.4, tag='desk')
+    obj(s, keyboard, 2.0, 1.55, DESK_H, dy=2, tag='keyboard')
     desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6)
-    obj(s, computer, 2.75, -0.15, DESK_H, dy=-6)
-    obj(s, mug, 3.9, 0.1, DESK_H, dy=2)
-    obj(s, mousepad, 2.98, 0.57, DESK_H, dy=2)
-    obj(s, chair, 2.21, 1.78, 'back')
+    obj(s, computer, 2.75, -0.15, DESK_H, dy=-6, tag='computer')
+    obj(s, mug, 3.9, 0.1, DESK_H, dy=2, tag='mug')
+    obj(s, mousepad, 2.98, 0.57, DESK_H, dy=2, tag='mousepad')
+    obj(s, chair, 2.21, 1.78, 'back', tag='chair')
     obj(s, steam, 3.9, 0.1, DESK_H, phase, dy=2)
 
 

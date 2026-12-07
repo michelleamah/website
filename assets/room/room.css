@@ -1,0 +1,268 @@
+/* The room, phase 1: hover, tooltips, and the switches that work.
+   Every position in here comes from regions.json, which comes from the
+   drawing code. Nothing is measured off a screenshot. */
+
+:root {
+  /* Straight out of the room's own palette. */
+  --ink:      #4E3F66;
+  --ink-2:    #6B5886;
+  --paper:    #FDFBFF;
+  --panel:    #F0ECF7;
+  --line:     #C5B5E8;
+  --glow:     #FFE9B4;
+  --lilac:    #DED3F4;
+  --peri:     #CBD6FF;
+  --bg:       #EFEBF8;
+
+  --px: "Silkscreen", ui-monospace, "Courier New", monospace;
+  --sans: "Quicksand", ui-sans-serif, system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink:   #F2EDFA;
+    --ink-2: #C9BEE4;
+    --paper: #2A2242;
+    --panel: #352B52;
+    --line:  #5C4A76;
+    --bg:    #1C1733;
+  }
+}
+
+:root[data-theme="dark"] {
+  --ink:   #F2EDFA;
+  --ink-2: #C9BEE4;
+  --paper: #2A2242;
+  --panel: #352B52;
+  --line:  #5C4A76;
+  --bg:    #1C1733;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 16px;
+  padding-block: 24px;
+}
+
+.masthead {
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.masthead h1 {
+  font-family: var(--px);
+  font-size: 15px;
+  letter-spacing: .08em;
+  margin: 0;
+}
+
+.masthead p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* ---------------------------------------------------------- the stage */
+
+.stage {
+  position: relative;
+  line-height: 0;
+  touch-action: manipulation;
+}
+
+/* Shared by the room, the layers and the rings - and nothing here
+   positions or sizes anything, because each of the three is placed from
+   its own data and a blanket `inset: 0` on this rule would outrank the
+   class rules below it. */
+.stage img {
+  image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+}
+
+.stage img.room {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The switchable layers: what changes when a lamp goes off or a curtain
+   is drawn. Each one is a cropped diff, so it sits at its own offset
+   rather than filling the stage. */
+/* `.stage img` deliberately sets no display: a `display: block` there
+   is one specificity step above `.layer`, and it kept every state layer
+   on screen whatever the switches said. The rule that decides whether a
+   layer shows has to be the most specific one about it. */
+.stage img.layer { display: none; }
+.stage img.layer.on { display: block; }
+
+.layer { position: absolute; }
+
+/* The hover ring, taken from the object's own silhouette. */
+.ring {
+  position: absolute;
+  image-rendering: pixelated;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .12s ease-out;
+  /* The outline is one pixel of butter traced round the object's own
+     silhouette. One pixel is right for the shape and too quiet to spot
+     on a busy desk, so the glow is added here rather than painted into
+     the sprite - that way the line stays exactly one pixel wide at
+     every zoom and only the halo grows. */
+  filter: drop-shadow(0 0 2px #FFD27A) drop-shadow(0 0 5px #FFC24E);
+}
+.ring.on {
+  opacity: 1;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .55; }
+}
+
+/* The real controls. One per object, sitting on its bounding box. They
+   carry the labels and the keyboard path; the pointer is handled by a
+   pixel-accurate hit test over the top, so these never steal a click
+   from the object actually under the cursor. */
+.hit {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+  cursor: pointer;
+  /* 44px of tap target, centred on the object, without changing where
+     the ring or the tooltip go. */
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.hit:focus { outline: none; }
+
+.hit:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.stage.pointing { cursor: pointer; }
+
+/* Announced, not shown. The tooltip itself is aria-hidden: its words
+   are already the button's accessible name, and a live region that
+   fires on every hover is a stream of noise. This one speaks only when
+   a switch is actually thrown. */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ tooltip */
+
+.tip {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 2px;
+  box-shadow: 3px 3px 0 rgba(78, 63, 102, .18);
+  padding: 7px 10px;
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity .12s ease-out, transform .12s ease-out;
+}
+
+.tip.on { opacity: 1; transform: translateY(0); }
+
+.tip b {
+  display: block;
+  font-family: var(--px);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .04em;
+}
+
+.tip span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+
+/* ---------------------------------------------------- the first hint */
+
+.hello {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  background: var(--glow);
+  color: #4E3F66;
+  border: 2px solid #D9A94E;
+  border-radius: 2px;
+  font-family: var(--px);
+  font-size: 11px;
+  letter-spacing: .04em;
+  line-height: 1;
+  padding: 9px 12px;
+  white-space: nowrap;
+  transition: opacity .4s ease-out;
+}
+
+.hello[hidden] { display: none !important; }
+.hello.gone { opacity: 0; }
+
+/* ------------------------------------------------------------- footer */
+
+.legend {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--ink-2);
+  text-align: center;
+  max-width: 62ch;
+}
+
+.legend kbd {
+  font-family: var(--px);
+  font-size: 10px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 2px;
+  padding: 1px 4px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* A hidden tab animates nothing. */
+body.still .ring.on { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ring, .tip { transition: none; }
+  .ring.on { animation: none; }
+  .hello { transition: none; }
+}
