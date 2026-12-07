@@ -1161,7 +1161,7 @@ def bookshelf(s, i, j, length):
     lit top edge, a shaded face and a plinth - so the whole thing reads
     as a box rather than a wall of books with a pale strip beside it."""
     p = (OX + (i - j) * TW, OY + (i + j) * TH)
-    SH = 124
+    SH = 154
     # The front frame, thin: everything inside the case is drawn only
     # between STILE and the same distance from the other end, so what is
     # left of the carcass's own front face IS the frame, already shaded
@@ -1185,25 +1185,28 @@ def bookshelf(s, i, j, length):
     # than this and the face runs up into the shelf above, because a
     # tile of depth is sixteen pixels of rise and a compartment is only
     # twenty-two tall.
-    # A book's height on screen is its own height PLUS (depth + width)
-    # times eight, because that is how far its top face rises up-left.
-    # A compartment is twenty-three pixels: 0.22 deep and nine wide at
-    # most leaves fifteen for the book itself, and anything chunkier
-    # climbs straight through the shelf above it.
-    BD, FI = 0.22, 0.06
+    # What a book may be: its top face rises up-left as it goes back, so
+    # the corner that threatens the shelf above is the back one, and the
+    # whole thing fits only while
+    #     height <= compartment - 32 * (setback + depth).
+    # Its WIDTH does not come into it - that corner is the same however
+    # wide the spine - which is why the books can be chunky across and
+    # the depth is what had to be paid for, in compartments two pixels
+    # deeper apiece.
+    BD, FI = 0.26, 0.06
     bi = i + 1 - FI - BD
     spines = ('lilac', 'peri', 'peach', 'butter', 'green', 'pink',
               'cream', 'wood')
     for lvl in range(4):
-        base = -16 - lvl * 27
+        base = -18 - lvl * 34
         up = -base
         for n, (x, y) in enumerate(front):          # the recessed back
             if lo <= n < hi:
-                s.rect(x, y + base - 23, 1, 23, P('cream', 3))
-                s.rect(x, y + base - 23, 1, 4, H('cream', 2, 3))
+                s.rect(x, y + base - 30, 1, 30, P('cream', 3))
+                s.rect(x, y + base - 30, 1, 4, H('cream', 2, 3))
         for n, (x, y) in enumerate(front):          # the shelf's shadow
             if lo <= n < hi:
-                s.rect(x, y + base - 27, 1, 5, P('cream', 4))
+                s.rect(x, y + base - 34, 1, 5, P('cream', 4))
         # Before the books, not after: they stand four pixels back from
         # the case's front plane, so the board's own lip belongs in front
         # of them, and drawn last it cut a pale line across the row.
@@ -1216,20 +1219,21 @@ def bookshelf(s, i, j, length):
         flat_done = False
         while n < hi - 7:
             role = spines[k % len(spines)]
-            if not flat_done and n >= flat_at and n + 22 <= hi:
+            if not flat_done and n >= flat_at and n + 24 <= hi:
                 sy = 0                              # three lying flat,
-                for t in range(3):                  # each one shorter
-                    wid = 20 - t * 4
+                for t in range(3):                  # each narrower AND
+                    wid = 22 - t * 4                # shallower than the
                     r2 = spines[(k + t * 3) % len(spines)]
-                    book(s, bi + 0.03 * t, j + (n + 2 * t) / float(TW),
-                         BD - 0.03 * t, wid / float(TW), 4, r2, up + sy)
-                    sy += 4
-                n += 22
+                    book(s, bi + 0.04 * t, j + (n + 2 * t) / float(TW),
+                         BD - 0.04 * t, wid / float(TW), 5, r2, up + sy)
+                    sy += 5                         # one under it, which
+                n += 24                             # is what keeps the
+                #                                     top face inside
                 k += 1
                 flat_done = True
                 continue
             w = 6 + (k * 7) % 4                     # 6 to 9 wide
-            hh = 11 + (k * 11) % 5                  # 11 to 15 tall
+            hh = 16 + (k * 11) % 4                  # 16 to 19 tall
             if n + w > hi:
                 break
             book(s, bi, j + n / float(TW), BD, w / float(TW), hh, role, up)
@@ -1924,7 +1928,7 @@ def room(cat=None):
     # as tall in pixels. They go up the wall into the band between the
     # top of the shelf and the fairy lights, which is the only clear
     # stretch of that wall.
-    obj(s, corkboard, wall(3.3, -1, 130), -1, 2)
+    obj(s, corkboard, wall(4.3, -1, 132), -1, 2)
     # Last of the wall, not first: the string hangs in front of the
     # glass, so it has to be painted over the windows and their rods
     # rather than under them.
@@ -1933,8 +1937,8 @@ def room(cat=None):
 
     cat = cat or miso()
     items = [
-        (3, lambda: (obj(s, bookshelf, 0, 1, 3),
-                     obj(s, peonies, 0, 1.1, 124))),
+        (3, lambda: (obj(s, bookshelf, 0, 1, 2.8),
+                     obj(s, peonies, 0, 1.1, 154))),
         # Shorter along the wall and deeper into the room: it ends just
         # past the mug now instead of running on to the bed, and the top
         # is nearly square, so the keyboard, mouse and mug sit on it with
