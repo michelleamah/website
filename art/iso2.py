@@ -1109,8 +1109,9 @@ def bed(s, i, j, length):
     """
     DEEP_ = 3.1                 # a quarter longer than it was, toward the rug
     p = (OX + (i - j) * TW, OY + (i + j) * TH)
-    for n, (x, y) in enumerate(iso_edge(p, length, +1)):      # headboard
-        hh = 72 if 5 < n < length * TW - 5 else 62
+    hb = iso_edge(p, length, +1)
+    for n, (x, y) in enumerate(hb):                          # headboard
+        hh = 72 if 5 < n < len(hb) - 6 else 62
         s.rect(x, y - hh, 1, hh, P('wood', 1))
         s.rect(x, y - hh, 1, 3, P('wood', 0))
         s.rect(x, y - 30, 1, 3, P('wood', 2))       # a rail across it
@@ -1121,8 +1122,8 @@ def bed(s, i, j, length):
     iso_box(s, i, j, length, DEEP_, 18, 'wood', foot=3)       # the frame
     far = (OX + int((i - j - DEEP_) * TW), OY + int((i + j + DEEP_) * TH))
     for n, (x, y) in enumerate(iso_edge((far[0], far[1] - 18), length, +1)):
-        if n % 11 < 2:                              # grain on the side rail
-            s.rect(x, y + 3, 1, 11, H('wood', 1, 2))
+        if n % 19 == 9:                             # grain on the side rail
+            s.rect(x, y + 4, 1, 9, H('wood', 1, 2))
     iso_box(s, i, j, length, DEEP_, 10, 'oat', up=18)         # the mattress
 
     dj = j + 1.0                                    # the duvet, from the
@@ -1198,7 +1199,7 @@ def sofa(s, i, j, length):
     DEPTH, BACK, ARM, BACK_T, ARM_D = 1.7, 42, 15, 0.38, 0.4
     iso_box(s, i, j, DEPTH, length, SEAT, 'oat', foot=3)
     p = (OX + (i - j) * TW, OY + (i + j) * TH)
-    for n, (x, y) in enumerate(iso_edge((p[0] + 2 * 18, p[1] + 18 - SEAT),
+    for n, (x, y) in enumerate(iso_edge((p[0] + 2 * 6, p[1] + 6 - SEAT),
                                         length, -1)):
         s.rect(x, y, 1, 5, P('oat', 2))             # the back's shadow on
     mid = (OX + int((i - j - length / 2.0) * TW),   # and one seam across
@@ -1219,7 +1220,7 @@ def sofa(s, i, j, length):
     # back, which is the only way to tilt anything on a 2:1 grid without
     # dropping a row and leaving a white line across it.
     roles = ('lilac', 'butter', 'peri')
-    CW, CD, CH = 0.56, 0.62, 21
+    CW, CD, CH = 0.56, 0.62, 19
     ci = i + BACK_T + 0.03
     span = length - 2 * ARM_D
     step = (span - CD) / (len(roles) - 1.0) - 0.05
@@ -1238,15 +1239,16 @@ def sofa(s, i, j, length):
     # fall down the room side of it, rather than a flat sheet lying on
     # top, which from here is a peach rectangle and nothing else.
     aj = j + length - ARM_D
-    ax = OX + int((i - aj) * TW)
-    ay = OY + int((i + aj) * TH) - SEAT - ARM - 1
+    ax = OX + int((i - aj) * TW) - 4               # two steps down-left
+    ay = OY + int((i + aj) * TH) - SEAT - ARM + 2   # along the arm, so the
+                                                    # arm's own top shows
     # Along the arm, not across the room: swept the other way this came
     # off the end as a ribbon forty pixels out in mid-air.
-    iso_slab(s, (ax, ay), DEPTH - 0.3, 5, P('peach', 0), P('peach', 1),
-             h=8)
-    for n, (x, y) in enumerate(iso_edge((ax, ay), DEPTH - 0.3, +1)):
+    iso_slab(s, (ax, ay), DEPTH - 0.45, 4, P('peach', 0), P('peach', 1),
+             h=7)
+    for n, (x, y) in enumerate(iso_edge((ax, ay), DEPTH - 0.45, +1)):
         if n % 17 in (8, 9):                        # folds across the top
-            for t in range(6):
+            for t in range(5):
                 s.put(x - 2 * t, y + t, H('peach', 0, 1))
 
 
