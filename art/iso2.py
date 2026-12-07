@@ -1735,87 +1735,95 @@ def back_panel(s, i, j, span, h, up, role, heart=None, e=3.2):
                 s.put(x, y, H(heart, 1, 2))
 
 
-def _sq_mask(nx, ny, e=5.0, tilt=0.24):
-    """The big cushion's outline: a square stood up on one corner and
-    turned a little off square, its edges bowed out and its corners
-    pinched - the shape a stuffed cushion takes when the seams run
-    corner to corner instead of round a rim. It rests on that bottom
-    corner, so what sinks into the seat is a point, not a flat edge.
+SMALL_HEART = ('.XX.XX.',
+               'XXXXXXX',
+               'XXXXXXX',
+               '.XXXXX.',
+               '..XXX..',
+               '...X...')
+
+
+def throw_pillow(s, i, j, role, up, heart=None, W=26, PH=24, CUT=3,
+                 SIDE=3):
+    """A pillow built as a parallelogram on the backrest's own angle.
+
+    Top and bottom edges run on the 2:1 lines, the left and right edges
+    are vertical, three pixels come off each corner, and every edge is
+    pushed out through its middle so the sides bow. That is the whole
+    outline - no superellipse, no circle sheared on to a plane. A curve
+    fitted to twenty-odd pixels is read as the pixels it lands on, so
+    the pixels get placed rather than sampled.
+
+    Scale: the brief said fifteen by thirteen, which is right on a 16px
+    grid. This room is on a 32, so the whole thing is doubled - at
+    fifteen across, against a back cushion thirty-eight tall, it was a
+    doll's pillow.
+
+    The side face is offset straight left rather than down: a sheared
+    quad with nothing but a drop shadow under it reads as a plate lying
+    on the floor, and a vertical wall of thickness down one side is what
+    says the thing is standing up. There is a sliver of top face on it
+    for the same reason.
+
+    (i, j, up) names the right-hand end of the bottom edge, and `up` is
+    the height of the seat: the pillow's foot sits ON it, and because
+    the seat falls at the same 2:1 angle as the pillow's bottom edge, it
+    touches along its whole length, with no gap to shadow.
     """
-    ct, st = math.cos(tilt), math.sin(tilt)
-    k = abs(nx * ct + ny * st) ** e + abs(-nx * st + ny * ct) ** e
-    return None if k > 1.0 else k
+    base = iso_edge((OX + int((i - j) * TW),
+                     OY + int((i + j) * TH) - up), W / float(TW), -1)
+    mid = (W - 1) / 2.0
 
+    def columns():
+        """(x, y of the bottom row, rows cut off the top and bottom)."""
+        for n in range(-1, W + 1):
+            if n < 0 or n >= W:             # the puff off each vertical
+                m = 0 if n < 0 else W - 1   # edge, over the middle rows
+                yield (base[m][0] - (n - m), base[m][1], CUT + 3)
+                continue
+            d = min(n, W - 1 - n)
+            x, y = base[n]
+            yield (x, y, max(0, CUT - d) - (2 if abs(n - mid) < W * 0.30
+                                            else 0))
 
-def _rd_mask(nx, ny, e=2.5):
-    """And the little one's: round, wider than it is tall, with the
-    bottom cut off flat where its weight spreads into the seat."""
-    if ny > 0.76:
-        return None
-    k = abs(nx) ** e + abs(ny * 0.94) ** e
-    return None if k > 1.0 else k
+    def body(ox, oy, shade):
+        for x, y, k in columns():
+            for t in range(k, PH - k):
+                s.put(x + ox, y - PH + 1 + t + oy, shade(x, t))
 
+    # The side face, straight out to the shadow side: thick through the
+    # middle of the edge and gone at the corners, because the corner
+    # cuts take it away there - which is how a stuffed pillow's side
+    # behaves and what a box's parallel side never does.
+    body(-SIDE, 1, lambda x, t: P(role, 2))
 
-def throw_pillow(s, i, j, span, h, role, up, heart=None, lean=2,
-                 mask=_sq_mask):
-    """A throw pillow on the sofa: a shape in the picture plane, stood on
-    the seat at a point taken off the floor grid.
+    cx = (base[0][0] + base[W - 1][0]) / 2.0
+    half = max(1.0, (W - 1) / 2.0)
 
-    The back cushions it leans on are on the grid, and so is everything
-    else in the room - but a square cushion sheared on to a 2:1 plane
-    stops reading as a square. It becomes a lozenge, which is what the
-    three it replaces were. A loose cushion is the one thing in a room
-    that genuinely has no axis of its own: somebody dropped it there, so
-    it faces wherever it fell. Drawing it flat and turning it a little
-    off square is what lets the corners stay corners.
+    def lit(x, t):
+        nx = (x - cx) / half
+        ny = (t - (PH - 1) / 2.0) / ((PH - 1) / 2.0)
+        r = max(abs(nx), abs(ny))           # lightest in the middle,
+        return (P(role, 0) if r < 0.36 else  # darker toward every edge
+                H(role, 0, 1) if r < 0.72 else P(role, 1))
 
-    Two panels, not a stack of them: the front face, and one behind it
-    at 95 per cent, pushed down and to the left so its thickness shows
-    along the bottom edge, thick through the middle and tapering to
-    nothing at the corners - which is how a stuffed pillow's side
-    behaves and what a box's parallel side never does.
-    """
-    D = max(2, int(span * TW) // 9)
-    cx = OX + int((i - j) * TW)
-    cy = OY + int((i + j) * TH) - up - h // 2
-    hw, hh = max(1, int(span * TW) // 2), max(1, h // 2)
-
-    def panel(ox, oy, scale, shade):
-        for dx in range(-hw, hw + 1):
-            nx = dx / float(hw) / scale
-            for dy in range(-hh, hh + 1):
-                ny = dy / float(hh) / scale
-                k = mask(nx, ny)
-                if k is None:
-                    continue
-                s.put(cx + dx + ox, cy + dy + oy, shade(nx, ny, k))
-
-    panel(-D, D - lean, 0.95,
-          lambda nx, ny, k: P(role, 2) if ny > -0.2 else H(role, 1, 2))
-
-    def lit(nx, ny, k):
-        # Three flat tones, not a five-band gradient. A cushion this
-        # size is read as a shape, and a shape with a soft airbrushed
-        # middle reads as a balloon; the bands have to stop somewhere
-        # the eye can find.
-        if k > 0.90:
-            return P(role, 2)                   # the seam round the rim
-        d = math.sqrt((nx - 0.22) ** 2 + (ny - 0.16) ** 2)
-        return P(role, 0) if d < 0.56 else P(role, 1)
-
-    panel(0, 0, 1.0, lit)
+    body(0, 0, lit)
+    for n in range(CUT + 1, W - CUT - 1):   # a sliver of top face, so it
+        x, y = base[n]                      # reads as a form standing up
+        k = -2 if abs(n - mid) < W * 0.30 else 0
+        s.put(x, y - PH + 1 + k, H(role, 0, 1))
+        if k:                               # only where the puff has
+            s.put(x + 2, y - PH + k, P(role, 0))   # left room for it
     if not heart:
         return
     mw, mh = len(HEART[0]), len(HEART)
+    hx, hy = base[W // 2]
     for n, row in enumerate(HEART):
         for m, ch in enumerate(row):
             if ch != 'X':
                 continue
-            x = cx - mw // 2 + m
-            y = cy - mh // 2 + n
-            s.put(x, y, P(heart, 1) if n else P(heart, 0))
-            if n > 1 and m < mw // 2 - 1:
-                s.put(x, y, H(heart, 1, 2))
+            s.put(hx - mw // 2 + m, hy - PH + (PH - mh) // 2 + n,
+                  P(heart, 0) if n < 2 else P(heart, 1))
 
 
 def sofa(s, i, j, length):
@@ -1885,37 +1893,23 @@ def sofa(s, i, j, length):
     for n, (x, y) in enumerate(iso_edge((bx0, by0), inner_len, -1)):
         s.rect(x, y, 1, 4, P(R, 2))
 
-    # Two throw pillows now, not three of one cut. A big square one,
-    # turned off square and stood on its bottom corner against the back
-    # cushions, and a small round one squatting forward on the open seat
-    # beside it - a pair that differ in shape, size and where they sit,
-    # rather than three identical lozenges in a row, which read as
-    # upholstery rather than as something somebody dropped there.
-    p_up = SEAT_Y + SEAT_C - 3                  # a foot sunk in the seat
-
-    SQW, SQH = 1.02, 31
-    sq_j = inner_j + inner_len * 0.42
-    pi = i + AT + BD
-    throw_pillow(s, pi, sq_j, SQW, SQH, 'peri', p_up, 'pink')
-    # And what it drops on the seat it stands on, run forward along the
-    # grid from its foot rather than straight down the screen. Narrow,
-    # because a cushion on its corner touches down at a point.
-    fx = OX + int((pi - sq_j) * TW)
-    fy = OY + int((pi + sq_j) * TH) - SEAT_Y - SEAT_C
-    foot = iso_edge((fx + 10, fy + 4), 0.52, -1)
-    sweep_up(s, foot, 4, P(R, 2), dx=2, dy=1)
-    sweep_up(s, foot, 2, H(R, 2, 3), dx=2, dy=1)
-
-    RDW, RDH = 0.80, 22                         # the round one, out on
-    rd_j = inner_j + inner_len * 0.24           # the seat and lower
-    ri = i + AT + BD + 0.30
-    throw_pillow(s, ri, rd_j, RDW, RDH, 'peach', p_up, None, lean=1,
-                 mask=_rd_mask)
-    fx = OX + int((ri - rd_j) * TW)
-    fy = OY + int((ri + rd_j) * TH) - SEAT_Y - SEAT_C
-    foot = iso_edge((fx + 6, fy + 2), RDW - 0.28, -1)
-    sweep_up(s, foot, 3, P(R, 2), dx=2, dy=1)
-    sweep_up(s, foot, 2, H(R, 2, 3), dx=2, dy=1)
+    # Three throw pillows along the back, all cut the same way: the
+    # bottom edge resting on the seat, the back against the back
+    # cushions, and no gap under either.
+    PW = 26 / float(TW)
+    for frac, role, heart in ((0.18, 'peri', None),
+                              (0.50, 'peach', 'pink'),
+                              (0.82, 'lilac', None)):
+        cj = inner_j + inner_len * frac - PW / 2
+        pi = i + AT + BD
+        throw_pillow(s, pi, cj, role, SEAT_Y + SEAT_C, heart)
+        # And the shadow at its base - right at the foot, run forward
+        # along the grid rather than dropped down the screen.
+        foot = iso_edge((OX + int((pi - cj) * TW),
+                         OY + int((pi + cj) * TH) - SEAT_Y - SEAT_C),
+                        PW, -1)
+        sweep_up(s, foot, 3, P(R, 2), dx=2, dy=1)
+        sweep_up(s, foot, 2, H(R, 2, 3), dx=2, dy=1)
 
     arm(j + length - AT)                        # the near arm, last
 
@@ -2391,9 +2385,9 @@ def room(cat=None):
                      obj(s, keyboard, 2.75, 0.8, DESK_H, dy=2),
                      desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6),
                      obj(s, computer, 2.75, -0.15, DESK_H, dy=-6),
-                     obj(s, mug, 4.55, 0.1, DESK_H, dy=2),
-                     obj(s, mousepad, 3.95, 0.8, DESK_H, dy=2),
-                     obj(s, steam, 4.55, 0.1, DESK_H, 0, dy=2))),
+                     obj(s, mug, 3.9, 0.1, DESK_H, dy=2),
+                     obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2),
+                     obj(s, steam, 3.9, 0.1, DESK_H, 0, dy=2))),
         # The seat goes in BEFORE the desk and the back after it, so the
         # desktop laps over the front of the seat and the chair reads as
         # tucked under rather than parked in front of the desk.
@@ -2464,10 +2458,10 @@ def desk_corner(s, phase=0):
     obj(s, keyboard, 2.75, 0.8, DESK_H, dy=2)
     desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6)
     obj(s, computer, 2.75, -0.15, DESK_H, dy=-6)
-    obj(s, mug, 4.55, 0.1, DESK_H, dy=2)
-    obj(s, mousepad, 3.95, 0.8, DESK_H, dy=2)
+    obj(s, mug, 3.9, 0.1, DESK_H, dy=2)
+    obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2)
     obj(s, chair, 2.21, 1.78, 'back')
-    obj(s, steam, 4.55, 0.1, DESK_H, phase, dy=2)
+    obj(s, steam, 3.9, 0.1, DESK_H, phase, dy=2)
 
 
 OUT = os.path.join(HERE, '_review')
