@@ -1313,39 +1313,74 @@ def wall_shelf(s, p, side, span):
             x = bx + side * 2 * t
             s.rect(x, by + TT + 1 - t, 2, hgt, P('cream', 2))
             s.rect(x, by + TT + 1 - t, 2, 1, H('cream', 0, 1))
-    half = DEP // 2                             # the line things stand on
-    mid = iso_edge((p[0] - side * 2 * half, p[1] + half), span, side)
-    for n0, w, hh, role, lean in ((4, 6, 19, 'lilac', 0),
-                                  (11, 5, 16, 'peri', 0),
-                                  (17, 6, 17, 'peach', 3)):
-        if n0 + w + 3 >= len(mid):
-            break
-        pts = []
+    # What stands on it. Each book is three faces drawn from one line
+    # on the board - the spine toward the room, the end turned the other
+    # way, and the top swept back between them - so no part of it is
+    # left to be guessed at. Before this they were a spine and a two
+    # pixel cap, with the ends only shaded in, and books at the ends of
+    # the row came out looking sliced off.
+    #
+    # They stand on the line two pixels in from the front edge and run
+    # BDEP back from it, which keeps every book between the front arris
+    # and the wall: drawn from the middle of the board they ran out past
+    # the back of it and into the wall behind.
+    BDEP = 4
+    stand = iso_edge((p[0] - side * 2 * (DEP - 2), p[1] + DEP - 2),
+                     span, side)
+
+    def item(n0, w, hh, role, top=None):
+        """One thing standing on the shelf, drawn end, spine then top."""
+        if n0 < 1 or n0 + w + 1 >= len(stand):
+            return False
+        ex, ey = stand[n0 + w - 1]              # the end turned down-right
+        # Every column, not every other one: stepping two across and
+        # one up per step gives face() a comb with gaps in it, and what
+        # it draws from a comb is a row of stripes down the book.
+        face(s, [(ex + side * k, ey - hh - k // 2)    # its TOP edge: a
+                 for k in range(2 * BDEP + 1)],       # face hangs down
+             hh, P(role, 2), H(role, 1, 2))           # from the one given
+        pts, base = [], []
         for t in range(w):
-            x, y = mid[n0 + t]
-            d = (lean * t) // max(1, w - 1)
-            pts.append((x, y - hh + d))
-            s.rect(x, y - hh + d, 1, hh - d, P(role, 1))
-            s.rect(x, y - hh + d, 1, 2, P(role, 0))
+            x, y = stand[n0 + t]
+            pts.append((x, y - hh))
+            s.rect(x, y - hh, 1, hh, P(role, 1))        # the spine
             if t == 0:
-                s.rect(x, y - hh + d + 2, 1, hh - d - 2, H(role, 0, 1))
-            elif t == w - 1:
-                s.rect(x, y - hh + d + 2, 1, hh - d - 2, P(role, 2))
-            s.put(x, y - 1, P('cream', 3))      # what it drops on the board
-        sweep_up(s, pts, 3, P(role, 0), dx=side * 2, dy=-1)
-    n0 = 26                                     # and a candle at the end
-    if n0 + 7 < len(mid):
-        cx, cy = mid[n0 + 3]
-        for t in range(7):
-            x, y = mid[n0 + t]
-            c = H('cream', 0, 1) if t < 2 else (
-                P('cream', 2) if t > 4 else P('cream', 1))
-            s.rect(x, y - 10, 1, 10, c)
-            s.put(x, y - 1, P('cream', 3))
-        ellipse(s, cx, cy - 11, 3, 2, P('cream', 0))
-        s.rect(cx, cy - 13, 1, 2, P('taupe', 2))        # the wick
-        s.rect(cx - 1, cy - 16, 3, 3, P('butter', 1))   # and its flame
-        s.rect(cx, cy - 15, 1, 2, P('butter', 0))
+                s.rect(x, y - hh + 1, 1, hh - 1, H(role, 0, 1))
+            elif 1 < t < w - 2 and hh > 11:
+                s.rect(x, y - hh + 4, 1, 2, P(role, 3))  # a band on it
+            base.append((x, y))
+        sweep_up(s, pts, BDEP, P(role, top if top is not None else 0),
+                 dx=side * 2, dy=-1)
+        # What it drops on the board: the board darkened a step rather
+        # than a band of colour laid over it, and swept row by row -
+        # a pixel per column at a fixed offset comes out dotted, because
+        # the offset is off the 2:1 stair.
+        once = set()
+        for k, deep in ((2, 0.17), (1, 0.12)):
+            rows = {}
+            for x0, y0 in base:
+                for t in range(k + 1):
+                    x, y = x0 - side * 2 * t, y0 + t
+                    lo, hi = rows.get(y, (x, x))
+                    rows[y] = (min(lo, x), max(hi, x))
+            for y, (lo, hi) in rows.items():
+                for x in range(min(lo, hi), max(lo, hi) + 1):
+                    dim(s, x, y, deep, once)
+        return True
+
+    for n0, w, hh, role in ((3, 5, 16, 'lilac'), (9, 4, 13, 'peri'),
+                            (14, 5, 15, 'peach'), (20, 4, 11, 'butter')):
+        item(n0, w, hh, role)
+    n0 = 27                                     # and a candle at the end
+    if item(n0, 3, 10, 'cream', top=0):
+        # On the middle of its TOP face, which the sweep puts BDEP steps
+        # back and half that up - set on the spine instead, the flame
+        # floated off the candle's near corner.
+        cx, cy = stand[n0 + 1]
+        cx, cy = cx + side * BDEP, cy - 10 - BDEP // 2
+        s.rect(cx, cy - 3, 1, 3, P('taupe', 2))         # the wick
+        s.rect(cx - 1, cy - 8, 3, 5, P('peach', 1))     # and its flame
+        s.rect(cx, cy - 7, 1, 3, P('butter', 0))
 
 
 # ------------------------------------------------------------- furniture
@@ -1660,7 +1695,7 @@ def bedside(s, i, j):
 SEAT = 24
 
 
-def back_panel(s, i, j, span, h, up, role):
+def back_panel(s, i, j, span, h, up, role, heart=None, e=3.2):
     """One back cushion set into the sofa's frame: a rounded panel on the
     back rail's front face, plump in the middle, with a seam round its
     rim. Drawn column by column down that face - it is a flat plane
@@ -1672,7 +1707,7 @@ def back_panel(s, i, j, span, h, up, role):
         nx = 2.0 * n / n_end - 1
         for r in range(h):
             ny = 2.0 * r / (h - 1.0) - 1
-            k = abs(nx) ** 3.2 + abs(ny) ** 3.2
+            k = abs(nx) ** e + abs(ny) ** e
             if k > 1.0:                     # the corners, taken off
                 continue
             if k > 0.70:
@@ -1684,6 +1719,18 @@ def back_panel(s, i, j, span, h, up, role):
                 c = (P(role, 0) if d < 0.26 else
                      H(role, 0, 1) if d < 0.56 else P(role, 1))
             s.put(x, y + r, c)
+    if not heart:
+        return
+    hw, hh = len(HEART[0]), len(HEART)
+    cx, cy = edge[n_end // 2]
+    for n, row in enumerate(HEART):             # printed on the panel, not
+        for m, ch in enumerate(row):            # cut out of its silhouette
+            if ch != 'X':
+                continue
+            x, y = cx - hw // 2 + m, cy + h // 2 - hh // 2 + n
+            s.put(x, y, P(heart, 1) if n else P(heart, 0))
+            if n > 1 and m < hw // 2 - 1:
+                s.put(x, y, H(heart, 1, 2))
 
 
 def sofa(s, i, j, length):
@@ -1753,20 +1800,45 @@ def sofa(s, i, j, length):
     for n, (x, y) in enumerate(iso_edge((bx0, by0), inner_len, -1)):
         s.rect(x, y, 1, 4, P(R, 2))
 
-    # The three pillows, leaning on the back cushions: each gets a dark
-    # band behind it and a pool on the seat under it, which is what makes
-    # it press into the sofa rather than hover in front of it.
+    # The three throw pillows. They used to be drawn face-on in screen
+    # space - a superellipse stamped flat on the picture plane - so they
+    # sat at a diagonal to the sofa holding them and read as floating in
+    # front of it rather than leaning on it. Each is built the way the
+    # back cushions are: a shallow box on the grid for its top face and
+    # its lit end, and the rounded panel over its front, which is the
+    # same plane as the back cushions' own fronts and so takes the same
+    # 2:1 angle. Evenly spaced, the heart in the middle.
+    PT, PW, PH = 0.26, 0.62, 22
+    # Flush with the seat, not two pixels into it. Sunk, the bottom of
+    # each box hung below the seat cushion's own top and came out as a
+    # blue line drawn along the frame rail at the far end of the sofa.
+    # The band of shadow round its foot says "pressed in" on its own.
+    p_up = SEAT_Y + SEAT_C
     for k, (role, heart) in enumerate((('lilac', None), ('peach', 'pink'),
                                        ('peri', None))):
-        cj = inner_j + inner_len * (0.5 + (k - 1) * 0.30)
-        bx = OX + int((ci - cj) * TW)
-        by = OY + int((ci + cj) * TH) - SEAT_Y - SEAT_C
-        for yy in range(-13, 14):
-            for xx in range(-14, 15):
-                nx, ny = xx / 13.0, yy / 12.0
-                if abs(nx) ** 2.8 + abs(ny) ** 2.8 <= 0.96:
-                    s.put(bx - 2 + xx, by - 9 + yy, P(R, 2))
-        pillow(s, bx, by - 11, 11, 10, role, heart)
+        cj = inner_j + inner_len * (0.5 + (k - 1) * 0.33) - PW / 2
+        pi = i + AT + BD
+        # What it presses into the back cushion behind it: the pillow's
+        # own outline, a shade larger and a step up-left, painted on the
+        # cushion's front plane before the pillow goes over it.
+        sp = (OX + int((pi - cj + 0.02) * TW),
+              OY + int((pi + cj - 0.02) * TH) - p_up - PH - 1)
+        s_end = max(1, int((PW + 0.04) * TW))
+        for n, (x, y) in enumerate(iso_edge(sp, PW + 0.04, -1)):
+            nx = 2.0 * n / s_end - 1
+            for r in range(PH + 1):
+                ny = 2.0 * r / PH - 1
+                if abs(nx) ** 2.1 + abs(ny) ** 2.1 <= 1.0:
+                    s.put(x, y + r, P(R, 2))
+        iso_box(s, pi, cj, PT, PW, PH, role, up=p_up)
+        back_panel(s, pi + PT, cj, PW, PH, p_up, role, heart, 2.1)
+        # And what it drops on the seat it stands on, running forward
+        # from its foot along the grid rather than straight down.
+        fx = OX + int((pi + PT - cj) * TW)
+        fy = OY + int((pi + PT + cj) * TH) - SEAT_Y - SEAT_C
+        foot = iso_edge((fx, fy), PW, -1)
+        sweep_up(s, foot, 4, P(R, 2), dx=2, dy=1)
+        sweep_up(s, foot, 2, H(R, 2, 3), dx=2, dy=1)
 
     arm(j + length - AT)                        # the near arm, last
 
