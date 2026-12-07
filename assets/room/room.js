@@ -56,12 +56,20 @@
 
   /* ------------------------------------------------------------ setup */
 
-  fetch(BASE + 'regions.json')
-    .then(function (r) { return r.json(); })
-    .then(build)
-    .catch(function () {
-      stage.textContent = 'The room could not be loaded.';
-    });
+  /* regions.js sets this. It is the same bytes as regions.json, shipped
+     as a script so the page needs no fetch and so works from a file://
+     path and inside a sandbox that blocks XHR. The fetch is kept as the
+     fallback for anyone loading the page without that script. */
+  if (window.ROOM_DATA) {
+    build(window.ROOM_DATA);
+  } else {
+    fetch(BASE + 'regions.json')
+      .then(function (r) { return r.json(); })
+      .then(build)
+      .catch(function () {
+        stage.textContent = 'The room could not be loaded.';
+      });
+  }
 
   function build(d) {
     data = d;

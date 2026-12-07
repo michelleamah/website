@@ -2324,8 +2324,8 @@ def _x2(src):
     return out
 
 
-def miso(swish=0, blink=False):
-    return _x2(iso.miso(swish, blink))
+def cream(swish=0, blink=False):
+    return _x2(iso.cream(swish, blink))
 
 
 def cat_idle():
@@ -2420,7 +2420,7 @@ def room(cat=None, state=None):
     obj(s, fairy_lights, +1, tag='fairy')
     obj(s, fairy_lights, -1, tag='fairy')
 
-    cat = cat or miso()
+    cat = cat or cream()
     items = [
         (3, lambda: (contact(s, 0, 1, 1, 2.8),
                      cast(s, 0, 1, 1.3, 3.0),
@@ -2605,7 +2605,7 @@ if __name__ == '__main__':
     for k in (1, 3):
         pair(old, d, k, 'r2-desk-vs-%dx' % k)
     pair(old, d, 3, 'r2-desk-vs-grey', grey=True)
-    c, oc = miso(), iso.miso()
+    c, oc = cream(), iso.cream()
     write_png(os.path.join(OUT, 'r2-cat-6x.png'), c, 6)
     for k in (1, 3):
         pair(oc, c, k, 'r2-cat-vs-%dx' % k)

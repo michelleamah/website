@@ -61,7 +61,7 @@ MEANING = {
     'mug':        ('Mug', 'still warm', None),
     'mousepad':   ('Mouse', 'click to click', None),
     'bowl':       ('Food bowl', 'click to refill', None),
-    'cat_bed':    ('Cat bed', "Miso's spot", None),
+    'cat_bed':    ('Cat bed', "Cream's spot", None),
     'yarn':       ('Ball of yarn', 'click to roll it', None),
     'monstera':   ('Monstera', 'click to water it', None),
     'peonies':    ('Peonies', 'from the market', None),
@@ -169,7 +169,7 @@ def build():
         if not os.path.isdir(d):
             os.makedirs(d)
 
-    cat = R.miso()                      # one cat, so every render matches
+    cat = R.cream()                      # one cat, so every render matches
 
     R._CAPTURE = {}
     base = R.room(cat=cat)
@@ -225,8 +225,16 @@ def build():
         'layers': layers,
         'objects': objects,
     }
+    blob = json.dumps(data, separators=(',', ':'))
     with open(os.path.join(OUT, 'regions.json'), 'w') as f:
-        json.dump(data, f, separators=(',', ':'))
+        f.write(blob)
+    # The same data as a plain script. The page loads this rather than
+    # fetching the JSON: a fetch needs a server, so the JSON alone meant
+    # the room was blank from a file:// path and at the mercy of
+    # whatever connect-src policy the page was embedded under. A script
+    # tag has neither problem. The .json stays for reading by eye.
+    with open(os.path.join(OUT, 'regions.js'), 'w') as f:
+        f.write('window.ROOM_DATA = %s;\n' % blob)
     return data
 
 

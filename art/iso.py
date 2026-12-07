@@ -1479,7 +1479,7 @@ def _blink(row, y):
     return ''.join(lid if c in 'Ew' else c for c in row)
 
 
-def miso(swish=0, blink=False):
+def cream(swish=0, blink=False):
     """`swish` picks how far the tail's tip is laid out along the floor;
     `blink` shuts her eyes. Nothing else about her moves in either case."""
     rows = ['...' + r for r in CAT_HEAD]
@@ -1522,7 +1522,7 @@ def cat_idle():
     frames, delays = [], []
 
     def add(swish, ms, blink=False):
-        frames.append(miso(swish, blink))
+        frames.append(cream(swish, blink))
         delays.append(ms)
 
     for n, rest in enumerate((WRAPPED, SETTLED)):
@@ -1573,7 +1573,7 @@ def room(cat=None):
     # Everything that stands on the floor, with the depth it sits at. They
     # are drawn back to front, so adding a piece never means working out by
     # hand what covers what. The middle of the floor is deliberately bare.
-    cat = cat or miso()
+    cat = cat or cream()
     items = [
         (3, lambda: (obj(s, bookshelf, 0, 1, 3),
                      obj(s, collectibles, 0, 1, 3),
@@ -1624,7 +1624,7 @@ def room(cat=None):
 def cat_sheet(scale=4):
     """Her at 4x and again at 1x, so she can be judged at the size she is
     drawn and the size she is seen."""
-    cats = [miso()]
+    cats = [cream()]
     row = [(c, scale) for c in cats] + [(c, 1) for c in cats]
     pad, gap = 18, 20
     blocks = []
