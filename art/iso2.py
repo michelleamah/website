@@ -608,8 +608,13 @@ def chair(s, i, j, part='all'):
     passes through it - the base, the post and the seat behind the
     desktop, the back in front of it.
     """
-    SA, SB = 0.80, 0.80                 # the seat's footprint, in tiles
-    POST, SEAT_T, BACK_H = 20, 7, 28
+    # Sized against the room rather than against itself: the seat's
+    # diamond comes out 69 px across, which is the keyboard's own width,
+    # and the top of the back lands at 66 against a 54 px desktop - a
+    # little over it, the way a real chair stands at a real desk. At
+    # four fifths of this it was a stool pushed up to a table.
+    SA, SB = 1.08, 1.08                 # the seat's footprint, in tiles
+    POST, SEAT_T, BACK_H = 24, 8, 28
     R = 'blush'
     cx = OX + int((i + SA / 2 - j - SB / 2) * TW)
     cy = OY + int((i + SA / 2 + j + SB / 2) * TH)
@@ -617,21 +622,21 @@ def chair(s, i, j, part='all'):
         spokes = []
         for k in range(5):
             ang = math.pi / 2 + k * 2 * math.pi / 5
-            di, dj = math.cos(ang) * 0.62, math.sin(ang) * 0.62
+            di, dj = math.cos(ang) * 0.84, math.sin(ang) * 0.84
             spokes.append((int(round((di - dj) * TW)),
                            int(round((di + dj) * TH))))
         for ex, ey in sorted(spokes, key=lambda p: p[1]):
-            for t in range(12):         # the arm, tapering to the wheel
-                u = t / 11.0
+            for t in range(15):         # the arm, tapering to the wheel
+                u = t / 14.0
                 px = int(round(cx + ex * u))
                 py = int(round(cy - 4 + ey * u))
-                wdt = 6 - int(u * 3)
-                s.rect(px - wdt // 2, py - 2, wdt, 2, H('slab', 0, 1))
-                s.rect(px - wdt // 2, py, wdt, 2, P('slab', 1))
-            ellipse(s, cx + ex, cy - 4 + ey + 1, 3, 3, P('slab', 2))
-            ellipse(s, cx + ex, cy - 4 + ey - 1, 3, 2, H('slab', 0, 1))
-        s.rect(cx - 4, cy - 8 - POST, 4, POST, H('slab', 0, 1))  # the post
-        s.rect(cx, cy - 8 - POST, 4, POST, P('slab', 1))
+                wdt = 8 - int(u * 4)
+                s.rect(px - wdt // 2, py - 3, wdt, 3, H('slab', 0, 1))
+                s.rect(px - wdt // 2, py, wdt, 3, P('slab', 1))
+            ellipse(s, cx + ex, cy - 4 + ey + 1, 4, 4, P('slab', 2))
+            ellipse(s, cx + ex, cy - 4 + ey - 1, 4, 3, H('slab', 0, 1))
+        s.rect(cx - 5, cy - 9 - POST, 5, POST, H('slab', 0, 1))  # the post
+        s.rect(cx, cy - 9 - POST, 5, POST, P('slab', 1))
         # The seat: a rounded diamond on the grid with a flat top, its
         # rim dropping a lip - mid on the side that turns down-left,
         # dark on the side that turns down-right, which is what every
@@ -660,16 +665,16 @@ def chair(s, i, j, part='all'):
     # long face turned down-left - an iso parallelogram with the top
     # face and its lit arris above and the short end darker at the right.
     up = POST + SEAT_T
-    BA, BJ = 0.60, SB - 0.30                            # its span and line
+    BA, BJ = 0.98, SB - 0.26                            # its span and line
     # The stems sit INSIDE the backrest's own run of j, so the only part
     # of them that shows is the few pixels below it, and they are the
     # backrest's own colour: in lavender, what showed was two lit top
     # faces reading as chips of something else dropped on the seat.
-    for di in (0.22, 0.48):                             # two short stems
-        iso_box(s, i + di, j + BJ + 0.03, 0.07, 0.07, 6, R, up=up)
-    iso_box(s, i + 0.10, j + BJ, BA, 0.14, BACK_H, R, up=up + 6)
-    bx = OX + int((i + 0.10 - j - BJ - 0.14) * TW)
-    by = OY + int((i + 0.10 + j + BJ + 0.14) * TH) - up - 6 - BACK_H
+    for di in (0.26, 0.73):                             # two short stems
+        iso_box(s, i + di, j + BJ + 0.04, 0.09, 0.09, 6, R, up=up)
+    iso_box(s, i + 0.05, j + BJ, BA, 0.19, BACK_H, R, up=up + 6)
+    bx = OX + int((i + 0.05 - j - BJ - 0.19) * TW)
+    by = OY + int((i + 0.05 + j + BJ + 0.19) * TH) - up - 6 - BACK_H
     for n, (x, y) in enumerate(iso_edge((bx, by), BA, +1)):
         if 5 < n < int(BA * TW) - 5 and n % 2 == 0:     # a seam down it
             s.rect(x, y + 7, 1, BACK_H - 14, H(R, 1, 2))
@@ -2191,22 +2196,30 @@ def room(cat=None):
                      # front of it" is more j at the SAME i, not the next
                      # tile along the wall. Mouse and pad at the same j,
                      # further along i, which is to the keyboard's right.
-                     obj(s, keyboard, 2.0, 0.8, DESK_H, dy=2),
-                     desk_shadow(s, 2.0, -0.15, DESK_H, 18, 8, dy=-6),
-                     obj(s, computer, 2.0, -0.15, DESK_H, dy=-6),
-                     obj(s, mug, 3.9, 0.1, DESK_H, dy=2),
-                     obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2),
-                     obj(s, steam, 3.9, 0.1, DESK_H, 0, dy=2))),
+                     obj(s, keyboard, 2.75, 0.8, DESK_H, dy=2),
+                     desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6),
+                     obj(s, computer, 2.75, -0.15, DESK_H, dy=-6),
+                     obj(s, mug, 4.55, 0.1, DESK_H, dy=2),
+                     obj(s, mousepad, 3.95, 0.8, DESK_H, dy=2),
+                     obj(s, steam, 4.55, 0.1, DESK_H, 0, dy=2))),
         # The seat goes in BEFORE the desk and the back after it, so the
         # desktop laps over the front of the seat and the chair reads as
         # tucked under rather than parked in front of the desk.
-        # i = 1.6 puts the seat's own centre on 2.0, the line the monitor
-        # and the keyboard are on; j = 1.75 runs it from 1.75 to 2.55,
-        # so the desk's front edge at 2.4 crosses the front of the seat.
-        (3.9, lambda: (contact(s, 1.6, 1.75, 0.9, 0.9, 0.2),
-                       cast(s, 1.6, 1.75, 1.0, 1.0, 0.10, 0.3),
-                       obj(s, chair, 1.6, 1.75, 'under'))),
-        (4.6, lambda: obj(s, chair, 1.6, 1.75, 'back')),
+        # The monitor, the keyboard and the chair share one line out
+        # from the wall, and that line moved: at i = 2.0 it sat a fifth
+        # of the way along a desk that runs from 1.1 to 5.2, so a chair
+        # correctly centred on the keyboard still stood at the far left
+        # end of the desk with the bookshelf behind it. The whole
+        # workstation is on 2.75 now, near enough the middle, with the
+        # mousepad and the mug moved along to keep their spacing.
+        # i = 2.21 puts the seat's own centre on 2.75; j = 1.78 runs
+        # it from 1.78 to 2.86, so the desk's front edge at 2.4 crosses
+        # the seat with two fifths of it standing clear of the top -
+        # tucked under, but not swallowed by the desk.
+        (3.9, lambda: (contact(s, 2.21, 1.78, 1.2, 1.2, 0.2),
+                       cast(s, 2.21, 1.78, 1.3, 1.3, 0.10, 0.3),
+                       obj(s, chair, 2.21, 1.78, 'under'))),
+        (4.6, lambda: obj(s, chair, 2.21, 1.78, 'back')),
         (6, lambda: (contact(s, 6.7, 0, 3, 3.1), cast(s, 6.7, 0, 3.2, 3.3),
                      obj(s, bed, 6.7, 0, 3))),
         (5.2, lambda: (glow(s, *wall(5.9, -1, 118),
@@ -2253,16 +2266,16 @@ def desk_corner(s, phase=0):
     coordinates. Step 1's whole test: if this reads at 1x, the rest of
     the room can be drawn the same way."""
     contact(s, 1.1, 0, 4.1, 2.4)
-    contact(s, 1.6, 1.75, 0.9, 0.9, 0.2)
-    obj(s, chair, 1.6, 1.75, 'under')
+    contact(s, 2.21, 1.78, 1.2, 1.2, 0.2)
+    obj(s, chair, 2.21, 1.78, 'under')
     obj(s, desk, 1.1, 0, 4.1, 2.4)
-    obj(s, keyboard, 2.0, 0.8, DESK_H, dy=2)
-    desk_shadow(s, 2.0, -0.15, DESK_H, 18, 8, dy=-6)
-    obj(s, computer, 2.0, -0.15, DESK_H, dy=-6)
-    obj(s, mug, 3.9, 0.1, DESK_H, dy=2)
-    obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2)
-    obj(s, chair, 1.6, 1.75, 'back')
-    obj(s, steam, 3.9, 0.1, DESK_H, phase, dy=2)
+    obj(s, keyboard, 2.75, 0.8, DESK_H, dy=2)
+    desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6)
+    obj(s, computer, 2.75, -0.15, DESK_H, dy=-6)
+    obj(s, mug, 4.55, 0.1, DESK_H, dy=2)
+    obj(s, mousepad, 3.95, 0.8, DESK_H, dy=2)
+    obj(s, chair, 2.21, 1.78, 'back')
+    obj(s, steam, 4.55, 0.1, DESK_H, phase, dy=2)
 
 
 OUT = os.path.join(HERE, '_review')
