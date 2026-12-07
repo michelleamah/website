@@ -1166,7 +1166,11 @@ def bookshelf(s, i, j, length):
 
     front = iso_edge((p[0] + TW, p[1] + TH), length, -1)
     lo, hi = STILE, len(front) - STILE              # inside the frame
-    spines = ('lilac', 'peach', 'peri', 'butter', 'green', 'oat')
+    # Eight colours rather than six, and no gap step between books: a
+    # shelf with air in it reads as half empty at 1x, where a compartment
+    # is thirteen pixels tall and every gap is a hole in the row.
+    spines = ('lilac', 'peri', 'peach', 'butter', 'green', 'pink',
+              'cream', 'wood')
     for lvl in range(4):
         base = -16 - lvl * 26
         for n, (x, y) in enumerate(front):          # the recessed back
@@ -1176,54 +1180,61 @@ def bookshelf(s, i, j, length):
         for n, (x, y) in enumerate(front):          # the shelf's shadow
             if lo <= n < hi:
                 s.rect(x, y + base - 26, 1, 5, P('cream', 4))
-        n, k = lo + 2, lvl * 3
-        while n < hi - 8:
+        n, k = lo, lvl * 5
+        flat_at = lo + (hi - lo) * (2 + lvl) // 6   # one stack per shelf
+        flat_done = False
+        while n < hi - 4:
             role = spines[k % len(spines)]
-            mode = (k * 11) % 9
-            if mode == 0:                           # a gap, for the air
-                n += 7
-                k += 1
-                continue
-            if mode == 1 and n + 13 <= hi:          # a few lying flat
-                hh = 7
-                for t in range(13):
+            if not flat_done and n >= flat_at and n + 14 <= hi:
+                hh = 6                              # a few lying flat
+                for t in range(14):
                     x, y = front[n + t]
                     s.rect(x, y + base - hh, 1, hh, P(role, 1))
                     s.rect(x, y + base - hh, 1, 2, P(role, 0))
-                    if t > 10:
+                    if t > 11:
                         s.rect(x, y + base - hh, 1, hh, P(role, 2))
                     s.rect(x, y + base - hh + 3, 1, 1, P(role, 2))
-                for t in range(11):                 # a second one on it
+                r2 = spines[(k + 3) % len(spines)]
+                for t in range(12):                 # a second one on it
                     x, y = front[n + 1 + t]
-                    s.rect(x, y + base - hh - 6, 1, 6, P('oat', 1))
-                    s.rect(x, y + base - hh - 6, 1, 2, P('oat', 0))
-                n += 15
+                    s.rect(x, y + base - hh - 5, 1, 5, P(r2, 1))
+                    s.rect(x, y + base - hh - 5, 1, 2, P(r2, 0))
+                    if t > 9:
+                        s.rect(x, y + base - hh - 5, 1, 5, P(r2, 2))
+                n += 14
                 k += 1
+                flat_done = True
                 continue
-            w = 4 + (k * 7) % 5
-            hh = 15 + (k * 5) % 9
-            lean = 2 if mode == 2 else 0            # and one leaning
+            w = 4 + (k * 7) % 6                     # 4 to 9 wide
+            hh = 16 + (k * 11) % 7                  # 16 to 22, which is a
+            #                                         compartment's height
+            if n + w > hi:
+                w = hi - n
+                if w < 3:
+                    break
+            # A book leans only where there is something for it to lean
+            # against: at the end of a run, against the next one along.
+            lean = 3 if (k * 13) % 7 == 0 and n + w + 4 < hi else 0
             for t in range(w):
                 x, y = front[n + t]
                 d = (lean * t) // max(1, w - 1)
                 top = y + base - hh + d
-                s.rect(x, top, 1, hh, P(role, 1))
+                s.rect(x, top, 1, hh - d, P(role, 1))
                 s.rect(x, top, 1, 3, P(role, 0))    # the top edge, lit
                 if t == 0:
-                    s.rect(x, top + 3, 1, hh - 3, H(role, 0, 1))
+                    s.rect(x, top + 3, 1, hh - d - 3, H(role, 0, 1))
                 elif t == w - 1:
-                    s.rect(x, top + 3, 1, hh - 3, P(role, 2))
-                elif t in (1, w - 2) and hh > 16:   # a band on the spine
-                    s.rect(x, top + 6, 1, 3, P(role, 2))
-                    s.rect(x, y + base - 8, 1, 2, P(role, 2))
-            x, y = front[n + w]                     # the shadow it throws
-            s.rect(x, y + base - hh + 3, 1, hh - 3, P('cream', 3))
-            n += w + 1
+                    s.rect(x, top + 3, 1, hh - d - 3, P(role, 2))
+                elif w > 4 and t in (1, w - 2):     # two title lines
+                    s.rect(x, top + 5, 1, 2, P(role, 2))
+                    if hh > 18:
+                        s.rect(x, top + 9, 1, 1, P(role, 2))
+            n += w
             k += 1
         for n, (x, y) in enumerate(front):          # the shelf board, which
             if lo <= n < hi:                        # ends at the side panel
-                s.rect(x, y + base, 1, 4, P('cream', 0))
-                s.rect(x, y + base + 3, 1, 1, P('cream', 2))
+                s.rect(x, y + base, 1, 2, P('cream', 0))
+                s.rect(x, y + base + 2, 1, 1, P('cream', 2))
 
 
 def collectibles(s, i, j, lvl):
@@ -1410,7 +1421,7 @@ def bedside(s, i, j):
 SEAT = 24
 
 
-def sofa(s, i, j, length):
+def sofa(s, i, j, length, blanket=True):
     """An oat two-seater along the left wall: a base, two seat cushions,
     a back that runs between the arms, the two arms, and three throw
     pillows leaning on the back.
@@ -1437,7 +1448,7 @@ def sofa(s, i, j, length):
             s.rect(x + 3, y + 7, 1, BACK - 16, P(R, 2))
 
     ci = i + BACK_T
-    cd = DEPTH - BACK_T - 0.04
+    cd = DEPTH - BACK_T          # flush with the arms' own front face
     for k in range(2):                              # two seat cushions,
         cj = inner_j + 0.04 + k * inner_len / 2.0   # with a seam and
         cdep = inner_len / 2.0 - 0.08
@@ -1453,8 +1464,15 @@ def sofa(s, i, j, length):
                                         inner_len, -1)):
         s.rect(x, y, 1, 5, P(R, 2))                 # the back's shadow
 
-    for cj in (j, j + length - ARM_D):              # the two arms
-        iso_box(s, i, cj, DEPTH, ARM_D, ARM, R, up=BASE, foot=2)
+    # The arms run from the FLOOR, not off the top of the base. Sat on
+    # the base at up=BASE they are separate blocks: the box's own foot
+    # band draws a dark edge eighteen pixels up, which at the far arm has
+    # the base's top face showing underneath it and reads as an armrest
+    # resting on the seat. One box apiece, floor to BASE + ARM, with the
+    # same plinth as the base, so each arm is continuous with it and the
+    # two ends carry the same silhouette.
+    for cj in (j, j + length - ARM_D):
+        iso_box(s, i, cj, DEPTH, ARM_D, BASE + ARM, R, foot=3)
 
     # The three pillows, leaning on the back: each one gets a dark band
     # on the back behind it and a pool on the seat under it, which is
@@ -1477,6 +1495,8 @@ def sofa(s, i, j, length):
 
     # The blanket over the near arm, laid along it two steps in so the
     # arm's own top still shows round it.
+    if not blanket:
+        return
     aj = j + length - ARM_D
     ax = OX + int((i - aj) * TW) - 4
     ay = OY + int((i + aj) * TH) - BASE - ARM + 2
@@ -1686,20 +1706,21 @@ def mleaf(s, bx, by, L, ca, sa, lit):
 
 # dx of the stalk's foot, its height, the blade's length, and the unit
 # direction the blade runs in. Back and tall first, low and near last, so
-# the front leaves overlap the ones behind them - including the two that
-# run outward and down over the rim of the pot.
-MONSTERA = ((-2, 26, 34, -0.12, -0.99, 0), (-22, 20, 30, -0.58, -0.81, 1),
-            (20, 22, 30, 0.52, -0.85, 0), (-28, 12, 26, -0.93, -0.37, 1),
-            (26, 10, 26, 0.94, -0.34, 0), (-10, 8, 26, -0.42, -0.91, 1),
-            (-24, 4, 24, -0.96, 0.28, 1), (22, 3, 24, 0.97, 0.24, 0))
+# the front leaves overlap the ones behind them. Six leaves, growing up
+# more than out: it has to stand in the gap between the nightstand and
+# the front-right edge of the room, and eight leaves fanning sideways
+# needed nearly two tiles of floor.
+MONSTERA = ((-2, 34, 32, -0.18, -0.98, 0), (-13, 26, 28, -0.55, -0.84, 1),
+            (12, 28, 28, 0.48, -0.88, 0), (-12, 14, 22, -0.70, -0.71, 1),
+            (12, 12, 22, 0.72, -0.69, 0), (-5, 7, 20, -0.35, -0.94, 1))
 
 
 def monstera(s, i, j):
-    """A full monstera in a floor pot: eight broad slit leaves, each on
-    its own stalk out of the soil, the lowest two spilling over the rim,
-    and the tallest about level with the top of the wainscoting."""
+    """A monstera in a floor pot: six broad slit leaves, each on its own
+    stalk out of the soil, growing upward rather than outward, the
+    tallest about level with the top of the wainscoting."""
     cx, cy = grid(i, j)
-    w, ph = 17, 30
+    w, ph = 15, 28
     pool(s, cx, cy, w + 5, (w + 5) // 2, 0.18)
     s.rect(cx - w, cy - ph, w * 2, ph, P('lilac', 1))       # the pot
     s.rect(cx - w, cy - ph, w, ph, P('lilac', 2))
@@ -1888,25 +1909,26 @@ def room(cat=None):
     items = [
         (3, lambda: (obj(s, bookshelf, 0, 1, 3),
                      obj(s, peonies, 0, 1.1, 124))),
-        (4, lambda: (contact(s, 1.1, 0, 5, 2),
-                     obj(s, desk, 1.1, 0, 5.4, 1.3),
-                     glow(s, *grid(4, 0, 44), bands=((34, 0.12),
+        # Shorter along the wall and deeper into the room: it ends just
+        # past the mug now instead of running on to the bed, and the top
+        # is nearly square, so the keyboard, mouse and mug sit on it with
+        # room round them and the chair tucks under the front edge.
+        (4, lambda: (contact(s, 1.1, 0, 4.1, 2.4),
+                     obj(s, desk, 1.1, 0, 4.1, 2.4),
+                     glow(s, *grid(3, 1, 44), bands=((34, 0.12),
                                                      (20, 0.26))),
                      # Straight out from the middle of the monitor: the
                      # monitor faces down-left into the room, so "in
                      # front of it" is more j at the SAME i, not the next
                      # tile along the wall. Mouse and pad at the same j,
                      # further along i, which is to the keyboard's right.
-                     obj(s, keyboard, 2.0, 0.45, DESK_H, dy=2),
+                     obj(s, keyboard, 2.0, 0.8, DESK_H, dy=2),
                      desk_shadow(s, 2.0, -0.15, DESK_H, 18, 8, dy=-6),
                      obj(s, computer, 2.0, -0.15, DESK_H, dy=-6),
-                     obj(s, deskplant, 5.4, -0.15, DESK_H, dy=-2),
-                     obj(s, pencup, 4.8, -0.15, DESK_H, dy=-2),
-                     obj(s, stickies, 4.7, 0.25, DESK_H, dy=2),
-                     obj(s, mug, 4.1, -0.1, DESK_H, dy=2),
-                     obj(s, mousepad, 3.2, 0.45, DESK_H, dy=2),
-                     obj(s, steam, 4.1, -0.1, DESK_H, 0, dy=2))),
-        (4.6, lambda: obj(s, chair, 2.0, 1.75)),
+                     obj(s, mug, 3.9, 0.1, DESK_H, dy=2),
+                     obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2),
+                     obj(s, steam, 3.9, 0.1, DESK_H, 0, dy=2))),
+        (4.6, lambda: obj(s, chair, 2.0, 1.9)),
         (6, lambda: (contact(s, 6.7, 0, 3, 3.1), obj(s, bed, 6.7, 0, 3))),
         (5.2, lambda: (glow(s, *wall(5.9, -1, 118),
                             bands=((70, 0.14), (42, 0.26))),
@@ -1943,18 +1965,15 @@ def desk_corner(s, phase=0):
     """The desk, its chair and everything on it, in the room's own grid
     coordinates. Step 1's whole test: if this reads at 1x, the rest of
     the room can be drawn the same way."""
-    contact(s, 1.1, 0, 5, 2)
-    obj(s, desk, 1.1, 0, 5.4, 1.3)
-    obj(s, keyboard, 2.0, 0.45, DESK_H, dy=2)
+    contact(s, 1.1, 0, 4.1, 2.4)
+    obj(s, desk, 1.1, 0, 4.1, 2.4)
+    obj(s, keyboard, 2.0, 0.8, DESK_H, dy=2)
     desk_shadow(s, 2.0, -0.15, DESK_H, 18, 8, dy=-6)
     obj(s, computer, 2.0, -0.15, DESK_H, dy=-6)
-    obj(s, deskplant, 5.4, -0.15, DESK_H, dy=-2)
-    obj(s, pencup, 4.8, -0.15, DESK_H, dy=-2)
-    obj(s, stickies, 4.7, 0.25, DESK_H, dy=2)
-    obj(s, mug, 4.1, -0.1, DESK_H, dy=2)
-    obj(s, mousepad, 3.2, 0.45, DESK_H, dy=2)
-    obj(s, chair, 2.0, 1.75)
-    obj(s, steam, 4.1, -0.1, DESK_H, phase, dy=2)
+    obj(s, mug, 3.9, 0.1, DESK_H, dy=2)
+    obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2)
+    obj(s, chair, 2.0, 1.9)
+    obj(s, steam, 3.9, 0.1, DESK_H, phase, dy=2)
 
 
 OUT = os.path.join(HERE, '_review')
