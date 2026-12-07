@@ -593,6 +593,800 @@ def deskplant(s, i, j, up, dy=0):
     ellipse(s, x, y - 14, 5, 2, H('wood', 2, 3))            # the soil
 
 
+# ----------------------------------------------------------- the shell
+def wall(i, side, up):
+    """A point on a back wall: i tiles along it, `up` px above the floor.
+    side is +1 for the right wall, -1 for the left."""
+    return (OX + int(side * i * TW), OY + int(i * TH) - up)
+
+
+def shell(s):
+    """Floor, two walls and the slab the whole thing stands on."""
+    for i in range(FLOOR_N):                    # boards, not tiles: the
+        for j in range(FLOOR_N):                # shade alternates with i
+            diamond(s, OX + (i - j) * TW - TW, OY + (i + j) * TH,
+                    TW * 2, P('floor', i % 2))  # only, so a run of tiles
+    for i in range(FLOOR_N + 1):                # reads as one long plank
+        for x, y in iso_edge((OX + i * TW, OY + i * TH), FLOOR_N, -1):
+            s.put(x, y, P('floor', 2))          # the seams between them
+    for i in range(FLOOR_N):                    # and a few board ends
+        for j in range(0, FLOOR_N, 4):
+            if (i + j) % 8 == 0:
+                continue
+            for x, y in iso_edge((OX + (i - j) * TW, OY + (i + j) * TH),
+                                 1, +1):
+                s.put(x, y, P('floor', 2))
+    # The grain. At the old size this was 22 four-pixel ticks, because
+    # more than that read as a dotted line ruled across the boards. With
+    # twice the pixels a tick can be a real run that follows the board's
+    # own 2:1 line, and there is room for ten times as many of them.
+    for n in range(210):
+        tx = OX - FLOOR_N * TW + 20 + (n * 53) % (FLOOR_N * TW * 2)
+        ty = OY + 30 + (n * 37) % (FLOOR_N * TH * 2 - 40)
+        run = 6 + (n * 7) % 14
+        step = H('floor', 0, 1) if n % 3 else H('floor', 1, 2)
+        for k in range(run):
+            x, y = tx + k * 2, ty + k
+            if s.at(x, y) in (P('floor', 0), P('floor', 1)):
+                s.put(x, y, step if s.at(x, y) == P('floor', 0)
+                      else H('floor', 1, 2))
+
+    for d, step in ((+1, 1), (-1, 2)):          # the slab's front faces
+        edge = iso_edge((OX + d * FLOOR_N * TW, OY + FLOOR_N * TH),
+                        FLOOR_N, -d)
+        face(s, edge, SLAB_H, P('slab', step))
+        for n, (x, y) in enumerate(edge):
+            s.rect(x, y + SLAB_H - 2, 1, 2, P('plum', 1))
+            s.rect(x, y + SLAB_H, 1, 2, P('plum', 2))
+            if n % 2 == 0:                      # a thin chamfer along the
+                s.put(x, y, H('slab', 0, 1))    # top of the slab
+
+    for role, d in (('wall_r', +1), ('wall_l', -1)):
+        edge = iso_edge((OX, OY), FLOOR_N, d)
+        for n, (x, y) in enumerate(edge):
+            s.rect(x, y - WALL_H, 1, WALL_H, P(role, 1))      # the field
+            s.rect(x, y - WAINSCOT, 1, WAINSCOT, P(role, 0))  # panelling
+            if n % 36 < 2:                      # battens between panels
+                s.rect(x, y - WAINSCOT + 6, 1, WAINSCOT - 14, P(role, 2))
+            elif n % 36 == 2:
+                s.rect(x, y - WAINSCOT + 6, 1, WAINSCOT - 14,
+                       H(role, 0, 1))
+            s.rect(x, y - WAINSCOT - 5, 1, 6, P('trim', 0))   # the cap rail
+            s.rect(x, y - WAINSCOT + 1, 1, 2, P(role, 2))
+            s.rect(x, y - 8, 1, 8, P(role, 2))                # baseboard
+            s.rect(x, y - 11, 1, 3, P('trim', 0))
+            s.rect(x, y - WALL_H, 1, 6, P('trim', 1))
+            s.rect(x, y - WALL_H + 6, 1, 2, P('trim', 2))
+            s.rect(x, y - WALL_H - 6, 1, 6, P('trim', 0))
+            s.rect(x, y - WALL_H - 6, 1, 2, P('plum', 2))
+    s.rect(OX, OY - WALL_H, 2, WALL_H, P('wall_l', 2))   # the inner corner
+
+
+def outer_line(s):
+    """The deep-plum silhouette around the whole diorama."""
+    edge = []
+    for y in range(s.h):
+        for x in range(s.w):
+            if s.at(x, y) is not None:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if s.at(x + dx, y + dy) is not None:
+                    edge.append((x, y))
+                    break
+    for x, y in edge:
+        s.put(x, y, P('plum', 2))
+
+
+def LIT_ROLES(c):
+    return c.startswith('B.floor.') or c.startswith('B.pink.')
+
+
+def beam(s, i0, span, side, reach=4):
+    """Window light falling across the floor as a solid iso parallelogram,
+    tinting what is already there rather than painting over it."""
+    for n in range(span):
+        i = i0 + n
+        for k in range(reach):
+            a, b = (i, k) if side > 0 else (k, i)
+            p = (OX + (a - b) * TW, OY + (a + b) * TH)
+
+            def paint(x, y, _i, _j, k=k):
+                c = s.at(x, y)
+                if c is None:
+                    return
+                if k < reach - 1:
+                    lit = P.sunlit.get(c) if LIT_ROLES(c) else None
+                    if lit:
+                        s.put(x, y, lit)
+                elif c == P('floor', 1):
+                    s.put(x, y, P('floor', 0))
+            tiles(p, 1, 1, paint)
+
+
+_TINT = {}
+
+
+def tint(c, strength):
+    key = (c, strength)
+    if key not in _TINT:
+        _TINT[key] = derived(mix(PALETTE[c], iso.WARM, strength))
+    return _TINT[key]
+
+
+def glow(s, cx, cy, bands):
+    """A light pool in solid concentric bands, each pixel warmed once by
+    the strongest band that reaches it."""
+    best = {}
+    for r, strength in bands:
+        for y in range(cy - r // 2 - 1, cy + r // 2 + 2):
+            for x in range(cx - r, cx + r + 1):
+                d = ((x - cx) / float(r)) ** 2 + ((y - cy) / (r / 2.0)) ** 2
+                if d <= 1 and strength > best.get((x, y), 0):
+                    best[(x, y)] = strength
+    for (x, y), strength in best.items():
+        c = s.at(x, y)
+        if c is not None:
+            s.put(x, y, tint(c, strength))
+
+
+def foot_shadow(s, i, j, rx, ry, strength=0.2):
+    cx, cy = grid(i, j)
+    pool(s, cx, cy, rx, ry, strength)
+
+
+def rug(s, i, j, a, b):
+    """A big soft rug: a thick darker border, a diamond pattern inside,
+    and a fringe along the two front edges."""
+    p = (OX + (i - j) * TW, OY + (i + j) * TH)
+    cells = set()
+    tiles(p, a, b, lambda x, y, ii, jj: cells.add((x, y)))
+    for x, y in cells:
+        if s.at(x, y) is None:
+            continue
+        # One step along the iso stair is two across and one down, so
+        # testing exactly that far keeps the border an even thickness
+        # rather than fraying out along the diagonals.
+        d = min(2 if (x + dx, y + dy) in cells else 0
+                for dx, dy in ((2, 0), (-2, 0), (0, 1), (0, -1)))
+        d2 = min(2 if (x + dx, y + dy) in cells else 0
+                 for dx, dy in ((8, 0), (-8, 0), (0, 4), (0, -4)))
+        s.put(x, y, P('lilac', 2) if not d2
+              else (H('lilac', 2, 3) if not d else P('greige', 2)))
+    motif = Surface(s.w, s.h)                   # one diamond per tile
+    for ii in range(a):
+        for jj in range(b):
+            diamond(motif, p[0] + (ii - jj) * TW - 13,
+                    p[1] + (ii + jj) * TH + 10, 26, P('greige', 0))
+            diamond(motif, p[0] + (ii - jj) * TW - 5,
+                    p[1] + (ii + jj) * TH + 14, 10, P('greige', 1))
+    for x, y in cells:                          # only on the field
+        m = motif.at(x, y)
+        if m and s.at(x, y) == P('greige', 2):
+            s.put(x, y, P('lilac', 0) if m == P('greige', 0)
+                  else H('lilac', 0, 1))
+    bottom = {}
+    for x, y in cells:
+        bottom[x] = max(y, bottom.get(x, y))
+    for x, y in bottom.items():
+        if x % 5 or s.at(x, y + 1) is None:
+            continue
+        s.rect(x, y + 1, 1, 3 + (x // 5) % 2, P('greige', 2))
+
+
+# ---------------------------------------------------------- things on walls
+def fairy_lights(s, side):
+    """A string draped in scallops, with 4 px bulbs and a soft halo."""
+    edge = iso_edge((OX, OY - WALL_H + 15), FLOOR_N, side)
+    bulbs = ('butter', 'cream', 'lilac', 'peri')
+    for n, (x, y) in enumerate(edge):
+        sag = int(12 * math.sin(math.pi * (n % 44) / 44.0))
+        s.rect(x, y + sag, 1, 2, P('cream', 3))
+        if n % 44 == 22:
+            c = bulbs[(n // 44) % 4]
+            for dy in range(2, 7):              # the bulb itself
+                w = 4 if 2 < dy < 6 else 2
+                s.rect(x - w // 2 + 1, y + sag + dy, w, 1, P(c, 0))
+            for dy in range(1, 8):              # and its halo
+                w = 6 if 1 < dy < 7 else 4
+                for dx in range(-w // 2 + 1, w // 2 + 1):
+                    if s.at(x + dx, y + sag + dy) is None:
+                        s.put(x + dx, y + sag + dy, P(c, 1))
+            s.rect(x - 1, y + sag, 3, 3, P('taupe', 1))      # the cap
+
+
+def window(s, p, side, span, h=90):
+    """A posterized sunset in four flat bands behind a chunky frame."""
+    edge = iso_edge(p, span, side)
+    bands = [h // 4, h // 4, h // 4, h - 3 * (h // 4)]
+    off = 0
+    for role, hh in zip(('sky1', 'sky2', 'sky3', 'sky4'), bands):
+        for x, y in edge:
+            s.rect(x, y - h + off, 1, hh, P(role, 1))
+        for x, y in edge:                       # a soft seam between bands
+            s.rect(x, y - h + off, 1, 2, H(role, 0, 1))
+        off += hh
+    cx, cy = edge[len(edge) // 2]
+    gt = cy - h
+    for r, step in ((18, 1), (12, 0)):          # a big soft sun
+        for dy in range(-r, r + 1):
+            for dx in range(-r - 4, r + 5):
+                if dx * dx + (dy * 2) ** 2 <= r * r + 24:
+                    s.put(cx + dx, gt + h - 32 + dy, P('sun', step))
+    for ox, oy, r in ((-36, 22, 8), (-26, 20, 10), (30, 30, 8),
+                      (40, 26, 6)):
+        for dy in range(-r, r + 1):             # rounded clouds
+            for dx in range(-r - 4, r + 5):
+                if dx * dx + (dy * 3) ** 2 <= r * r + 16:
+                    s.put(cx + ox + dx, gt + oy + dy, P('trim', 0))
+                elif dx * dx + (dy * 3) ** 2 <= r * r + 40:
+                    s.put(cx + ox + dx, gt + oy + dy, P('trim', 1))
+    for x, y in edge:                           # the sill and the head
+        s.rect(x, y, 1, 6, P('cream', 1))
+        s.rect(x, y + 6, 1, 2, P('cream', 2))
+        s.rect(x, y - h - 6, 1, 6, P('cream', 0))
+    for k in (0, len(edge) // 2, len(edge) - 1):     # jambs and centre bar
+        x, y = edge[k]
+        s.rect(x - (2 if k else 0), y - h, 4, h, P('cream', 1))
+        s.rect(x - (2 if k else 0), y - h, 1, h, P('cream', 0))
+    for x, y in edge:                           # one glazing bar across
+        s.rect(x, y - h * 2 // 3, 1, 4, P('cream', 1))
+        s.rect(x, y - h * 2 // 3, 1, 1, P('cream', 0))
+
+
+def curtain_rod(s, p, side, npx):
+    edge = iso_edge(p, npx // TW + 1, side)[:npx]
+    for x, y in edge:
+        s.rect(x, y, 1, 4, P('taupe', 2))
+        s.rect(x, y, 1, 2, P('taupe', 1))
+    for x, y in (edge[0], edge[-1]):            # the finials
+        s.rect(x - 2, y - 4, 5, 12, P('taupe', 1))
+        s.rect(x - 2, y - 4, 5, 4, P('taupe', 0))
+
+
+def curtain(s, p, side, npx, h):
+    """Folds that are real folds now: each one has a lit face, a turn and
+    a shadowed face, so the cloth has a section instead of being two
+    colours of stripe."""
+    edge = iso_edge(p, 4, side)[:npx]
+    for n, (x, y) in enumerate(edge):
+        k = n % 11
+        if k < 4:
+            c, cap = P('lilac', 0), P('lilac', 0)
+        elif k < 6:
+            c, cap = H('lilac', 0, 1), P('lilac', 0)
+        elif k < 9:
+            c, cap = P('lilac', 1), H('lilac', 0, 1)
+        else:
+            c, cap = P('lilac', 2), P('lilac', 1)
+        s.rect(x, y - h, 1, h, c)
+        s.rect(x, y - h, 1, 3, cap)
+        for t in range(3):                      # creases across the fall
+            yy = y - h + int(h * (0.3 + 0.22 * t)) + (k - 5) // 2
+            s.put(x, yy, P('lilac', 2) if k > 5 else H('lilac', 0, 1))
+    for n, (x, y) in enumerate(edge[-12:]):     # the gather at the bottom
+        s.rect(x, y, 1, 3 + n // 2, P('lilac', 2))
+
+
+def corkboard(s, p, side, span):
+    """A cork board in the room's one brown, with notes and photos pinned
+    on it, standing two pixels off the wall."""
+    edge = iso_edge(p, span, side)
+    h = 60
+    for n, (x, y) in enumerate(edge):
+        s.rect(x, y - h, 1, h, P('cork', 1))
+        s.rect(x, y - h - 2, 1, 5, P('cork', 0))    # the frame's own
+        s.rect(x, y - 4, 1, 4, P('cork', 3))        # thickness: lit on
+        if n < 4 or n > len(edge) - 5:              # top, dark underneath
+            s.rect(x, y - h, 1, h, P('cork', 2))
+    for n, (x, y) in enumerate(edge):               # the cork's speckle
+        for t in range(4):
+            yy = y - h + 6 + ((n * 13 + t * 29) % (h - 12))
+            if (n + t) % 5 == 0:
+                s.put(x, yy, P('cork', 2))
+
+    def pin(ox, oy, w, hh, role, photo=False):
+        if ox + w >= len(edge):
+            return
+        for k in range(w):
+            x, y = edge[ox + k]
+            s.rect(x, y - h + oy, 1, hh, P(role, 1))
+            s.rect(x, y - h + oy, 1, 2, P(role, 0))
+            s.rect(x, y - h + oy + hh - 2, 1, 2, P(role, 2))
+            if photo:
+                s.rect(x, y - h + oy + hh - 6, 1, 6, P('cream', 0))
+                if 2 < k < w - 3:
+                    s.rect(x, y - h + oy + 4, 1, hh - 12, P(role, 2))
+            elif k and k < w - 1 and (k % 3 == 1):   # a line of writing
+                for t in range(2, 5):
+                    s.rect(x, y - h + oy + t * 4, 1, 1, P(role, 2))
+        x, y = edge[ox + w // 2]
+        s.rect(x - 1, y - h + oy - 3, 3, 3, P('pink', 1))    # the pin
+        s.put(x - 1, y - h + oy - 3, P('pink', 0))
+
+    pin(8, 8, 14, 17, 'lilac')
+    pin(8, 32, 12, 15, 'cream')
+    pin(26, 6, 16, 19, 'peri', photo=True)
+    pin(28, 34, 14, 13, 'lilac')
+    pin(48, 10, 16, 19, 'oat', photo=True)
+    pin(50, 36, 12, 13, 'peri')
+
+
+def picture(s, p, side, span, kind='sunset'):
+    """A framed picture, the frame standing two pixels off the wall."""
+    edge = iso_edge(p, span, side)
+    h = 44
+    for x, y in edge:
+        s.rect(x, y - h, 1, h, P('cream', 1))
+        s.rect(x, y - h - 2, 1, 4, P('cream', 0))   # the frame's own
+        s.rect(x, y - 4, 1, 4, P('cream', 3))       # thickness
+    inner = edge[6:-6]
+    w = len(inner)
+
+    def px(n, row, c, run=1):
+        if 0 <= n < w:
+            x, y = inner[n]
+            s.rect(x, y - h + 6 + row, 1, run, c)
+
+    for n in range(w):                              # the mount
+        px(n, 0, P('cream', 0), h - 12)
+
+    if kind == 'sunset':
+        for n in range(w):
+            for row, role, step in ((0, 'lilac', 1), (6, 'peach', 1),
+                                    (12, 'butter', 0)):
+                px(n, row, P(role, step), 6)
+            px(n, 5, H('lilac', 1, 2))
+            px(n, 11, H('peach', 0, 1))
+            hill = 8 + int(4 * math.sin(n / 7.0))
+            px(n, h - 12 - hill, P('peri', 2), hill)
+            px(n, h - 12 - hill, P('peri', 1), 2)
+        for n in range(w // 2 - 4, w // 2 + 4):     # the low sun
+            px(n, 8, P('butter', 0), 6)
+    elif kind == 'flower':
+        cx = w // 2
+        px(cx, 16, P('green', 2), 14)
+        px(cx + 1, 16, H('green', 1, 2), 14)
+        px(cx - 4, 20, P('green', 1), 4)
+        px(cx - 3, 19, P('green', 1), 3)
+        px(cx + 4, 22, P('green', 1), 4)
+        px(cx + 5, 21, P('green', 1), 3)
+        for n, row, run in ((cx - 5, 7, 7), (cx - 3, 5, 11), (cx - 1, 3, 15),
+                            (cx + 1, 3, 15), (cx + 3, 5, 11),
+                            (cx + 5, 7, 7)):
+            px(n, row, P('pink', 1), run)
+            px(n + 1, row, P('pink', 1), run)
+        px(cx - 3, 8, P('pink', 0), 4)
+        px(cx - 2, 7, P('pink', 0), 5)
+        px(cx, 8, P('cream', 0), 4)
+        px(cx + 1, 8, P('butter', 0), 4)
+    else:                                           # a pixel heart
+        cx = w // 2
+        for n, row, run in ((cx - 6, 6, 8), (cx - 4, 4, 12),
+                            (cx - 2, 6, 12), (cx, 6, 12),
+                            (cx + 2, 4, 12), (cx + 4, 6, 8)):
+            for t in (0, 1):
+                px(n + t, row, P('lilac', 1), run)
+        px(cx - 4, 6, P('lilac', 0), 4)
+        px(cx - 3, 5, P('lilac', 0), 4)
+        px(cx - 2, 14, P('lilac', 2), 4)
+        px(cx, 14, P('lilac', 2), 4)
+
+    for x, y in (edge[0], edge[-1]):
+        s.rect(x, y - h, 1, h, P('cream', 2))
+
+
+def mirror(s, p, side, span):
+    """A round mirror whose height follows a circle along the wall's own
+    edge, so it reads as round lying on the 2:1 plane."""
+    edge = iso_edge(p, span, side)
+    r = len(edge) // 2
+    for n, (x, y) in enumerate(edge):
+        k = r * r - (n - r) ** 2
+        if k <= 0:
+            continue
+        hh = int(math.sqrt(k) * 1.45)
+        if hh < 3:
+            continue
+        s.rect(x, y - hh, 1, hh * 2, P('taupe', 1))          # the rim
+        s.rect(x, y - hh, 1, 2, P('taupe', 0))
+        s.rect(x, y + hh - 2, 1, 2, P('taupe', 2))
+        if hh > 7:
+            s.rect(x, y - hh + 4, 1, hh * 2 - 8, P('lilac', 0))
+            s.rect(x, y - hh + 4, 1, 2, H('lilac', 0, 1))
+            if 6 < n < r:                                    # a highlight
+                s.rect(x, y - hh + 6, 1, 9, P('cream', 0))
+    for n in range(r - 2, r + 3):                            # its hook
+        x, y = edge[n]
+        s.rect(x, y - int(r * 1.45) - 3, 1, 3, P('taupe', 2))
+
+
+def wall_shelf(s, p, side, span):
+    """A small shelf with a plant and a few books on it."""
+    edge = iso_edge(p, span, side)
+    for x, y in edge:
+        s.rect(x, y, 1, 6, P('cream', 1))           # the board
+        s.rect(x, y, 1, 2, P('cream', 0))
+        s.rect(x, y + 6, 1, 2, P('cream', 2))
+    for n, (x, y) in enumerate(edge):               # a bracket at each end
+        if n in (6, 7, len(edge) - 8, len(edge) - 7):
+            s.rect(x, y + 8, 1, 8, P('cream', 2))
+    for n, w, hh, role in ((8, 6, 15, 'lilac'), (15, 4, 12, 'cream'),
+                           (25, 5, 17, 'peri'), (31, 6, 12, 'wood')):
+        if n + w >= len(edge):
+            break
+        for t in range(w):
+            x, y = edge[n + t]
+            s.rect(x, y - hh, 1, hh, P(role, 1))
+            s.rect(x, y - hh, 1, 2, P(role, 0))
+            if t in (1, w - 2):                     # a band on each spine
+                s.rect(x, y - hh + 4, 1, 2, P(role, 2))
+
+
+# ------------------------------------------------------------- furniture
+def bookshelf(s, i, j, length):
+    """Cream carcass against the left wall, its open front facing
+    down-right, with four shelves of pastel books."""
+    p = (OX + (i - j) * TW, OY + (i + j) * TH)
+    SH = 116
+    iso_box(s, i, j, 1, length, SH, 'cream', foot=3)
+    front = iso_edge((p[0] + TW, p[1] + TH), length, -1)
+    spines = ('lilac', 'peach', 'peri', 'butter', 'green', 'oat')
+    for lvl in range(4):
+        base = -16 - lvl * 26
+        for n, (x, y) in enumerate(front):          # the recessed back
+            if 5 < n < len(front) - 6:
+                s.rect(x, y + base - 22, 1, 22, P('cream', 3))
+                s.rect(x, y + base - 22, 1, 4, H('cream', 2, 3))
+        for n, (x, y) in enumerate(front):          # the shelf's shadow
+            if 3 < n < len(front) - 4:
+                s.rect(x, y + base - 26, 1, 4, P('cream', 3))
+        n, k = 8, lvl * 3
+        while n < len(front) - 12:
+            w = 4 + (k * 7) % 5
+            hh = 14 + (k * 5) % 8
+            role = spines[k % len(spines)]
+            if (k * 11) % 7 == 0:                   # a gap, for the clutter
+                n += 8
+                k += 1
+                continue
+            for t in range(w):
+                x, y = front[n + t]
+                s.rect(x, y + base - hh, 1, hh, P(role, 1))
+                s.rect(x, y + base - hh, 1, 2, P(role, 0))
+                if t == 0:
+                    s.rect(x, y + base - hh, 1, hh, H(role, 1, 2))
+                if t == w - 1:
+                    s.rect(x, y + base - hh, 1, hh, P(role, 2))
+                elif t in (1, w - 2) and hh > 15:   # a band on the spine
+                    s.rect(x, y + base - hh + 5, 1, 3, P(role, 2))
+                    s.rect(x, y + base - 7, 1, 2, P(role, 2))
+            n += w + 2
+            k += 1
+        for n, (x, y) in enumerate(front):          # the shelf board
+            if 3 < n < len(front) - 4:
+                s.rect(x, y + base, 1, 4, P('cream', 0))
+                s.rect(x, y + base + 3, 1, 1, P('cream', 2))
+
+
+def collectibles(s, i, j, lvl):
+    """Small vinyl figures on a shelf - a rounded body, two dot eyes and a
+    little smile each. My own characters, not anybody else's."""
+    p = (OX + (i - j) * TW, OY + (i + j) * TH)
+    front = iso_edge((p[0] + TW, p[1] + TH), 1, -1)
+    base = -16 - lvl * 26
+    for n, role in ((10, 'peri'), (24, 'lilac'), (38, 'cream')):
+        if n + 10 >= len(front):
+            break
+        for t in range(10):
+            x, y = front[n + t]
+            hh = 19 if 1 < t < 8 else (16 if t in (1, 8) else 12)
+            s.rect(x, y + base - hh, 1, hh, P(role, 1))
+            s.rect(x, y + base - hh, 1, 3, P(role, 0))
+            if t < 3:
+                s.rect(x, y + base - hh + 3, 1, hh - 3, H(role, 0, 1))
+            if t > 7:
+                s.rect(x, y + base - hh + 3, 1, hh - 3, P(role, 2))
+        for t in (2, 7):                            # two dot eyes
+            x, y = front[n + t]
+            s.rect(x, y + base - 13, 2, 3, P('plum', 2))
+        for t in (4, 5):                            # and a little smile
+            x, y = front[n + t]
+            s.rect(x, y + base - 8, 1, 2, P('plum', 2))
+        for t in (3, 6):
+            x, y = front[n + t]
+            s.put(x, y + base - 9, P('plum', 2))
+
+
+def bed(s, i, j, length):
+    """A bed along the right wall, made rather than slept in. It is built
+    in layers off the mattress, each one shorter than the last toward the
+    head: frame, mattress, duvet, the sheet turned back over the duvet,
+    then the pillows on the bare mattress above it.
+
+    The mattress is oat rather than cream so the cream pillows have
+    something to be seen against; cream on cream, the outline pass has
+    nothing to draw and both vanish into one slab.
+    """
+    DEEP_ = 3.1                 # a quarter longer than it was, toward the rug
+    p = (OX + (i - j) * TW, OY + (i + j) * TH)
+    for n, (x, y) in enumerate(iso_edge(p, length, +1)):      # headboard
+        hh = 72 if 5 < n < length * TW - 5 else 62
+        s.rect(x, y - hh, 1, hh, P('wood', 1))
+        s.rect(x, y - hh, 1, 3, P('wood', 0))
+        s.rect(x, y - 30, 1, 3, P('wood', 2))       # a rail across it
+        if n % 9 < 2:                               # the grain
+            s.rect(x, y - hh + 8, 1, hh - 40, H('wood', 1, 2))
+        elif n % 13 == 0:
+            s.rect(x, y - hh + 14, 1, hh - 50, P('wood', 0))
+    iso_box(s, i, j, length, DEEP_, 18, 'wood', foot=3)       # the frame
+    far = (OX + int((i - j - DEEP_) * TW), OY + int((i + j + DEEP_) * TH))
+    for n, (x, y) in enumerate(iso_edge((far[0], far[1] - 18), length, +1)):
+        if n % 11 < 2:                              # grain on the side rail
+            s.rect(x, y + 3, 1, 11, H('wood', 1, 2))
+    iso_box(s, i, j, length, DEEP_, 10, 'oat', up=18)         # the mattress
+
+    dj = j + 1.0                                    # the duvet, from the
+    iso_box(s, i, dj, length, DEEP_ - 1.0, 13, 'peri', up=28)  # pillows down
+    dx = OX + int((i - dj - (DEEP_ - 1.0)) * TW)    # and its drape over
+    dy_ = OY + int((i + dj + DEEP_ - 1.0) * TH) - 28           # the side
+    for n, (x, y) in enumerate(iso_edge((dx, dy_), length, +1)):
+        s.rect(x, y, 1, 9, H('peri', 1, 2))         # two steps of a roll,
+        s.rect(x, y + 9, 1, 3, P('peri', 2))        # not one cut edge
+        if n < 4 or n > length * TW - 5:
+            s.rect(x, y - 13, 1, 25, P('peri', 2))
+
+    sx = OX + int((i - dj) * TW)                    # the sheet, turned back
+    sy = OY + int((i + dj) * TH) - 41               # over the duvet's head
+    iso_slab(s, (sx, sy), length, 7, P('cream', 0), P('cream', 2), h=5)
+    for n, (x, y) in enumerate(iso_edge((sx, sy), length, +1)):
+        if 4 < n < length * TW * 2 - 5 and n % 23 == 11:
+            for t in range(8):                      # a crease or two in it
+                s.put(x - 2 * t, y + t, H('cream', 0, 1))
+
+    for k in range(2):                              # two pillows, on the
+        pi = i + 0.22 + k * 1.42                    # bare mattress
+        pj = j + 0.18
+        px = OX + int((pi - pj) * TW)
+        py = OY + int((pi + pj) * TH) - 28
+        iso_slab(s, (px, py - 4), 1.3, 11, P('cream', 2))      # its shadow
+        iso_box(s, pi, pj, 1.3, 0.68, 11, 'cream', up=28)
+        for n, (x, y) in enumerate(iso_edge((px, py - 11), 1.3, +1)):
+            if 8 < n < int(1.3 * TW) - 8:           # a dent down the middle
+                s.put(x - 10, y + 5, H('cream', 0, 1))
+                s.put(x - 12, y + 6, H('cream', 0, 1))
+
+    tj = j + DEEP_ - 0.78                           # the throw, folded
+    tx = OX + int((i - tj) * TW)                    # across the foot
+    ty = OY + int((i + tj) * TH) - 41
+    iso_slab(s, (tx, ty), length, 11, P('lilac', 1), P('lilac', 2), h=7)
+    for n, (x, y) in enumerate(iso_edge((tx, ty), length, +1)):
+        if n % 19 == 9:                             # folds across it
+            for t in range(12):
+                s.put(x - 2 * t, y + t, H('lilac', 1, 2))
+
+
+def bedside(s, i, j):
+    """A small bedside table with a drawer."""
+    cx, cy = corner(i + 0.5, j + 0.5)
+    for dx, dy in ((-20, 0), (20, 0), (0, -10), (0, 10)):
+        s.rect(cx + dx - 3, cy + dy - 10, 3, 10, P('cream', 1))
+        s.rect(cx + dx, cy + dy - 10, 3, 10, P('cream', 3))
+    iso_box(s, i, j, 1, 1, 18, 'cream', up=10, foot=2)
+    gx, gy = corner(i, j + 1)
+    for n, (x, y) in enumerate(iso_edge((gx, gy - 28), 1, +1)):
+        if 7 < n < 2 * TW - 7:                      # the drawer front, set
+            s.rect(x, y, 1, 12, P('cream', 2))      # back into the carcass
+            s.rect(x, y - 2, 1, 2, P('cream', 3))
+            s.rect(x, y + 12, 1, 2, P('cream', 0))
+    s.rect(cx - 3, cy - 23, 6, 4, P('taupe', 1))    # the knob
+    s.rect(cx - 3, cy - 23, 6, 2, P('taupe', 0))
+
+
+SEAT = 24
+
+
+def sofa(s, i, j, length):
+    """An oat two-seater along the left wall, built as five boxes - seat,
+    back, two arms - plus three throw cushions tipped against the back.
+
+    It used to be two tiles deep with half-tile cushions standing thirty
+    pixels tall on it, which at this size is a daybed with a row of
+    suitcases on it. A sofa is shallower than it is long, its back is
+    about twice the height of its arms, and the cushions are smaller than
+    the space they sit in.
+    """
+    DEPTH, BACK, ARM, BACK_T, ARM_D = 1.7, 42, 15, 0.38, 0.4
+    iso_box(s, i, j, DEPTH, length, SEAT, 'oat', foot=3)
+    p = (OX + (i - j) * TW, OY + (i + j) * TH)
+    for n, (x, y) in enumerate(iso_edge((p[0] + 2 * 18, p[1] + 18 - SEAT),
+                                        length, -1)):
+        s.rect(x, y, 1, 5, P('oat', 2))             # the back's shadow on
+    mid = (OX + int((i - j - length / 2.0) * TW),   # and one seam across
+           OY + int((i + j + length / 2.0) * TH) - SEAT)
+    for n, (x, y) in enumerate(iso_edge(mid, DEPTH, +1)):
+        if n > 7:                                   # it, between the two
+            s.put(x, y, P('oat', 2))                # seat cushions
+    iso_box(s, i, j, BACK_T, length, BACK, 'oat', up=SEAT)
+    for n, (x, y) in enumerate(iso_edge((p[0], p[1] - SEAT - BACK),
+                                        length, -1)):
+        if n % 31 == 15:                            # stitching down it
+            s.rect(x + 3, y + 7, 1, BACK - 16, P('oat', 2))
+    for cj in (j, j + length - ARM_D):              # the two arms
+        iso_box(s, i, cj, DEPTH, ARM_D, ARM, 'oat', up=SEAT, foot=2)
+
+    # Three cushions, each a little box sunk into the seat and tipped
+    # back: the lean is a thin slab laid off the top edge toward the
+    # back, which is the only way to tilt anything on a 2:1 grid without
+    # dropping a row and leaving a white line across it.
+    roles = ('lilac', 'butter', 'peri')
+    CW, CD, CH = 0.56, 0.62, 21
+    ci = i + BACK_T + 0.03
+    span = length - 2 * ARM_D
+    step = (span - CD) / (len(roles) - 1.0) - 0.05
+    for k, role in enumerate(roles):
+        cj = j + ARM_D + 0.1 + k * step
+        iso_box(s, ci, cj, CW, CD, CH, role, up=SEAT - 3)
+        bx = OX + int((ci - cj) * TW)
+        by = OY + int((ci + cj) * TH) - SEAT + 3 - CH
+        iso_slab(s, (bx - 6, by - 3), CW, 3, P(role, 0))     # the tip back
+        for n, (x, y) in enumerate(iso_edge((bx, by + 5), CW, +1)):
+            if n in (6, 7):                         # one crease down each
+                for t in range(7):
+                    s.put(x - 2 * t, y + t + 7, H(role, 1, 2))
+
+    # The blanket over the near arm: a fold along its top and a short
+    # fall down the room side of it, rather than a flat sheet lying on
+    # top, which from here is a peach rectangle and nothing else.
+    aj = j + length - ARM_D
+    ax = OX + int((i - aj) * TW)
+    ay = OY + int((i + aj) * TH) - SEAT - ARM - 1
+    # Along the arm, not across the room: swept the other way this came
+    # off the end as a ribbon forty pixels out in mid-air.
+    iso_slab(s, (ax, ay), DEPTH - 0.3, 5, P('peach', 0), P('peach', 1),
+             h=8)
+    for n, (x, y) in enumerate(iso_edge((ax, ay), DEPTH - 0.3, +1)):
+        if n % 17 in (8, 9):                        # folds across the top
+            for t in range(6):
+                s.put(x - 2 * t, y + t, H('peach', 0, 1))
+
+
+def floor_lamp(s, i, j):
+    """A slim lamp with a round butter shade."""
+    cx, cy = grid(i, j)
+    s.rect(cx - 10, cy - 6, 20, 6, P('cream', 3))   # the base
+    s.rect(cx - 8, cy - 10, 16, 4, P('cream', 0))
+    s.rect(cx - 10, cy - 8, 20, 2, P('cream', 1))
+    s.rect(cx - 2, cy - 88, 3, 82, P('cream', 1))   # the stem
+    s.rect(cx + 1, cy - 88, 2, 82, P('cream', 2))
+    for dy in range(-18, 8):                        # the round shade
+        w = int(math.sqrt(max(0, 324 - dy * dy)))
+        s.rect(cx - w, cy - 96 + dy, w * 2, 1,
+               P('butter', 0 if dy < -4 else 1))
+        s.rect(cx - w, cy - 96 + dy, (w * 2) // 5, 1,
+               P('butter', 1 if dy < -4 else 2))    # the shade's far side
+        if dy > 2:                                  # the warm mouth of it
+            s.rect(cx - w + 2, cy - 96 + dy, w * 2 - 4, 1, P('butter', 0))
+    s.rect(cx - 15, cy - 90, 30, 2, P('butter', 2))
+
+
+def cat_bed(s, i, j):
+    """A round rose-pink bed with a raised back and a cream cushion."""
+    p = (OX + (i - j) * TW, OY + (i + j) * TH)
+    iso_box(s, i, j, 1, 1, 9, 'pink', foot=2)
+    for n, (x, y) in enumerate(iso_edge(p, 1, +1)):
+        if 8 < n < 56:
+            s.rect(x, y - 26, 1, 17, P('pink', 1))  # the raised back
+            s.rect(x, y - 26, 1, 3, P('pink', 0))
+            s.rect(x, y - 23, 1, 3, P('pink', 3))   # its rim, inside
+    diamond(s, p[0] - 21, p[1] - 5, 42, P('pink', 3))     # the hollow,
+    diamond(s, p[0] - 21, p[1] - 2, 42, P('cream', 0))    # then the cushion
+    diamond(s, p[0] - 15, p[1] + 2, 30, P('cream', 2))
+    diamond(s, p[0] - 9, p[1] + 5, 18, H('cream', 0, 1))
+
+
+def bowl(s, i, j):
+    """The cat's bowl, with a rim that catches the light and kibble in it."""
+    cx, cy = grid(i, j)
+    pool(s, cx, cy, 18, 9, 0.18)
+    s.rect(cx - 16, cy - 14, 32, 14, P('lilac', 1))     # the body
+    s.rect(cx, cy - 12, 14, 11, P('lilac', 0))          # its lit half
+    s.rect(cx - 18, cy - 19, 36, 6, P('lilac', 0))      # the rim
+    s.rect(cx - 16, cy - 17, 32, 3, P('lilac', 2))      # the hollow
+    s.rect(cx - 16, cy - 3, 32, 3, P('lilac', 2))
+    for dx, dy, w in ((-11, -20, 8), (-3, -22, 10), (6, -20, 8),
+                      (-7, -23, 6)):
+        s.rect(cx + dx, cy + dy, w, 4, P('wood', 1))
+        s.rect(cx + dx, cy + dy, w - 2, 2, P('wood', 0))
+
+
+def yarn(s, i, j):
+    """A ball of pink yarn with a loose end trailing off it."""
+    cx, cy = grid(i, j)
+    pool(s, cx, cy, 14, 7, 0.18)
+    for dy in range(-15, 1):
+        w = int(math.sqrt(max(0, 64 - (dy + 7.5) ** 2)) * 1.4) + 4
+        s.rect(cx - w, cy + dy, w * 2, 1, P('pink', 1))
+        s.rect(cx - w, cy + dy, (w * 2) // 4, 1, H('pink', 1, 2))
+    for k in range(10):                             # wound strands
+        s.put(cx - 9 + k * 2, cy - 13 + k, P('pink', 0))
+        s.put(cx - 8 + k * 2, cy - 12 + k, P('pink', 0))
+        s.put(cx - 5 + k * 2, cy - 3 - k, P('pink', 2))
+    for k in range(13):                             # the loose end
+        s.put(cx + 10 + k, cy - 2 + (k % 3), P('pink', 2))
+
+
+def pot_plant(s, i, j, big=True, up=0, bloom=False):
+    """A chunky pot with leaves fanning out in two greens: every stem gets
+    real leaves now, three or four a side, rather than being a stroke of
+    green with a cap on it."""
+    cx, cy = grid(i, j, up)
+    w, ph = (15, 25) if big else (8, 13)
+    if not up:
+        pool(s, cx, cy, w + 4, (w + 4) // 2, 0.18)
+    s.rect(cx - w, cy - ph, w * 2, ph, P('lilac', 1))       # the lit side
+    s.rect(cx - w, cy - ph, w, ph, P('lilac', 2))
+    s.rect(cx + w // 2, cy - ph, w // 2, ph, H('lilac', 0, 1))
+    s.rect(cx - w - 2, cy - ph - 5, w * 2 + 4, 6, P('lilac', 0))   # the rim
+    s.rect(cx - w + 2, cy - ph - 2, w * 2 - 4, 2, P('lilac', 3))   # inside
+    s.rect(cx - w, cy - 4, w * 2, 4, P('lilac', 3))
+    scale = 1.0 if big else 0.45
+    for dx, lean, hgt in ((-14, -2, 20), (-8, -1, 30), (-2, 0, 38),
+                          (6, 1, 32), (12, 1, 22), (16, 2, 14)):
+        dx, hgt = int(dx * scale), max(8, int(hgt * scale))
+        dark = dx < 0
+        for k in range(hgt):                                # the stem
+            ww = 2 if 4 < k < hgt - 4 else 1
+            s.rect(cx + dx + int(lean * k * 0.25), cy - ph - 4 - k, ww, 1,
+                   P('green', 0 if not dark else 1))
+        for n in range(3 if hgt > 20 else 2):               # and its leaves
+            k = int(hgt * (0.35 + 0.26 * n))
+            lx = cx + dx + int(lean * k * 0.25)
+            ly = cy - ph - 4 - k
+            side = -1 if (n + dark) % 2 else 1
+            ln = max(3, int((hgt - k) * 0.55))
+            for t in range(ln):
+                u = t / float(ln)
+                hh = max(1, int(3 * math.sin(math.pi * (0.15 + 0.85 * u))))
+                s.rect(lx + side * t, ly - int(t * 0.7) - hh // 2, 1, hh,
+                       P('green', 1 if dark else 0))
+                if t == ln - 1:
+                    s.put(lx + side * t, ly - int(t * 0.7), P('green', 2))
+        tx = cx + dx + int(lean * hgt * 0.25)
+        ty = cy - ph - 4 - hgt
+        s.rect(tx, ty, 1, 2, P('green', 2))
+        if bloom and hgt > 24:                      # a flower on the tall
+            role = 'peach' if dark else 'butter'    # stems only
+            s.rect(tx - 3, ty - 6, 7, 6, P(role, 1))
+            s.rect(tx - 2, ty - 8, 5, 3, P(role, 0))
+            s.rect(tx - 1, ty - 5, 3, 3, P(role, 0))
+            s.rect(tx - 3, ty - 2, 7, 2, P(role, 2))
+
+
+def clock(s, i, j, up, dy=0):
+    """A small round desk clock on two feet."""
+    x, y = grid(i, j, up)
+    y += dy
+    for ddy in range(-27, -5):
+        w = int(math.sqrt(max(0, 121 - (ddy + 16) ** 2)))
+        s.rect(x - w, y + ddy, w * 2, 1, P('lilac', 1))
+        if ddy > -16:
+            s.rect(x - w, y + ddy, (w * 2) // 3, 1, P('lilac', 2))
+    for ddy in range(-25, -7):
+        w = int(math.sqrt(max(0, 72 - (ddy + 16) ** 2)))
+        s.rect(x - w, y + ddy, w * 2, 1, P('cream', 0))
+        if ddy < -20:
+            s.rect(x - w, y + ddy, w * 2, 1, H('cream', 0, 1))
+    for t in (0, 3, 6, 9):                          # four marks on the face
+        a = math.radians(t * 30 - 90)
+        s.put(int(x + math.cos(a) * 6), int(y - 16 + math.sin(a) * 6),
+              P('lilac', 2))
+    s.rect(x, y - 22, 2, 7, P('plum', 2))           # the hands
+    s.rect(x, y - 17, 6, 2, P('plum', 2))
+    s.rect(x - 6, y - 7, 4, 7, P('lilac', 2))       # two feet
+    s.rect(x + 4, y - 7, 4, 7, P('lilac', 2))
+    s.rect(x - 2, y - 30, 4, 3, P('lilac', 2))      # and a little bell
+
+
 # ------------------------------------------------------------------ the cat
 # She is not redrawn. Her design is settled - the ears, the eyes, the
 # nose, the mouth, the ruff, the tail wrapped round her front - and the
@@ -628,6 +1422,99 @@ def cat_idle():
     frames, delays = iso.cat_idle()
     return [_x2(f) for f in frames], delays
 
+
+
+# -------------------------------------------------------------- the room
+SILL = 136                 # The window sits higher up the wall than it did.
+                           # The desk the step-1 round settled on is a real
+                           # desk height rather than the old squat one, and
+                           # the monitor on it reaches 135 px; at the old
+                           # sill the glass would have come out from behind
+                           # the screen. Everything else - bookshelf, sofa,
+                           # bed, headboard - is at the same fraction of the
+                           # wall as before.
+CAT_AT = (6, 6)
+
+
+def room(cat=None):
+    """The whole room, built on nothing rather than on a filled canvas:
+    the beams, the contact shadows and the floor grain only paint where
+    something already is, and on a filled page that test passes
+    everywhere, so they would spray across the background."""
+    s = Surface(CANVAS_W, CANVAS_H)
+    _SHADOWED.clear()
+    shell(s)
+    beam(s, 2, 4, +1, 6)                        # the two windows, on the
+    beam(s, 7, 4, -1, 6)                        # floor
+    rug(s, 4, 4, 5, 5)
+
+    obj(s, fairy_lights, +1)
+    obj(s, fairy_lights, -1)
+    obj(s, window, wall(2, +1, SILL), +1, 3, 76)
+    obj(s, curtain, wall(1.45, +1, SILL), +1, 36, 80)
+    obj(s, curtain, wall(4.95, +1, SILL), +1, 36, 80)
+    obj(s, curtain_rod, wall(1.3, +1, SILL + 84), +1, 156)
+    obj(s, wall_shelf, wall(6.2, +1, 120), +1, 1)
+    obj(s, picture, wall(0.3, +1, 128), +1, 1, 'sunset')
+    obj(s, picture, wall(8, +1, 136), +1, 1, 'flower')
+    obj(s, picture, wall(9.8, +1, 116), +1, 1, 'heart')
+    obj(s, window, wall(7, -1, SILL), -1, 3, 76)
+    obj(s, curtain, wall(6.45, -1, SILL), -1, 36, 80)
+    obj(s, curtain, wall(9.95, -1, SILL), -1, 36, 80)
+    obj(s, curtain_rod, wall(6.3, -1, SILL + 84), -1, 156)
+    # Both of these used to sit behind the bookshelf, which is now twice
+    # as tall in pixels. They go up the wall into the band between the
+    # top of the shelf and the fairy lights, which is the only clear
+    # stretch of that wall.
+    obj(s, corkboard, wall(3.3, -1, 130), -1, 2)
+    obj(s, mirror, wall(1.6, -1, 157), -1, 0.8)
+
+    cat = cat or miso()
+    items = [
+        (3, lambda: (obj(s, bookshelf, 0, 1, 3),
+                     obj(s, collectibles, 0, 1, 3),
+                     obj(s, pot_plant, 0, 1, False, 116))),
+        (3.5, lambda: obj(s, chair, 3.15, 0.9, 'under')),
+        (4, lambda: (contact(s, 2, 0, 4, 1),
+                     obj(s, desk, 2, 0, 4, 1),
+                     glow(s, *grid(4, 0, 44), bands=((34, 0.12),
+                                                     (20, 0.26))),
+                     obj(s, keyboard, 2.95, 0.15, DESK_H, dy=8),
+                     desk_shadow(s, 3, 0.05, DESK_H, 22, 10, dy=-6),
+                     obj(s, computer, 3, 0.05, DESK_H, dy=-6),
+                     obj(s, deskplant, 5.2, -0.35, DESK_H, dy=-2),
+                     obj(s, pencup, 4.8, -0.2, DESK_H, dy=-2),
+                     obj(s, stickies, 5.05, -0.28, DESK_H, dy=2),
+                     obj(s, mug, 4.1, -0.2, DESK_H, dy=2),
+                     obj(s, mousepad, 4.4, 0.22, DESK_H, dy=8),
+                     obj(s, steam, 4.1, -0.2, DESK_H, 0, dy=2))),
+        (4.4, lambda: obj(s, chair, 3.15, 0.9, 'back')),
+        (6, lambda: (contact(s, 6, 0, 3, 3.1), obj(s, bed, 6, 0, 3))),
+        (7, lambda: (obj(s, floor_lamp, 1, 6),
+                     glow(s, *grid(1, 6), bands=((62, 0.13),
+                                                 (38, 0.28))))),
+        (9, lambda: (contact(s, 9, 0, 1, 1), obj(s, bedside, 9, 0),
+                     obj(s, clock, 9, 0, 28))),
+        (11, lambda: (contact(s, 0, 7, 2, 3), obj(s, sofa, 0, 7, 3))),
+        (11, lambda: obj(s, pot_plant, 11, 0, True)),
+        # The cat's bed and bowl, moved off the back wall to the near end
+        # of the sofa - the end toward the front-left corner - standing on
+        # the floor beside the arm with a tile between them, so neither
+        # runs into the sofa or into the other.
+        (12.5, lambda: (contact(s, 0, 10, 1, 1),
+                        obj(s, cat_bed, 0.1, 10.3))),
+        (13, lambda: obj(s, bowl, 1.7, 10.75)),
+        (13.5, lambda: obj(s, yarn, 6, 7)),
+        (14, lambda: (foot_shadow(s, CAT_AT[0], CAT_AT[1], 14, 6, 0.26),
+                      foot_shadow(s, CAT_AT[0], CAT_AT[1], 22, 10, 0.12),
+                      s.blit(cat, grid(*CAT_AT)[0] - cat.w // 2,
+                             grid(*CAT_AT)[1] - cat.h + 1))),
+        (22, lambda: obj(s, pot_plant, 11, 11, True, 0, True)),
+    ]
+    for _, fn in sorted(items, key=lambda t: t[0]):
+        fn()
+    outer_line(s)
+    return s
 
 
 # ------------------------------------------------------------------ output
@@ -737,6 +1624,11 @@ if __name__ == '__main__':
         pair(oc, c, k, 'r2-cat-vs-%dx' % k)
     frames, delays = cat_idle()
     write_gif(os.path.join(OUT, 'r2-cat-tail.gif'), frames, delays, scale=3)
+    r = room()
+    write_png(os.path.join(OUT, 'r2-room-1x.png'), r, 1)
+    write_png(os.path.join(OUT, 'r2-room-3x.png'), r, 3)
+    write_grey(os.path.join(OUT, 'r2-room-grey.png'), r, 1)
+    print('room %dx%d (was %dx%d)' % (r.w, r.h, iso.CANVAS_W, iso.CANVAS_H))
     print('desk %dx%d (was %dx%d)   cat %dx%d (was %dx%d)'
           % (d.w, d.h, old.w, old.h, c.w, c.h, oc.w, oc.h))
     print('%d colours in the palette' % len(PALETTE))
