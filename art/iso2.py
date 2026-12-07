@@ -98,6 +98,15 @@ add_role('oatw', ('#F7EFDF', '#E6D8C2', '#C9B79E', '#A08C75'))
 # out toward the cream walls, so the chair reads as upholstery.
 add_role('blush', ('#FBE0E4', '#F3C7CE', '#DCA4AF', '#B07E8B'))
 
+# The sofa's whites. Two of them, because one white for the frame and
+# the cushions both would collapse the thing into a single soft lump -
+# the frame's job is to draw the structure, so it keeps the darker of
+# the pair and the cushions keep the brighter, which is the order the
+# wood and the oat were in. Both step toward lavender rather than grey,
+# so the shading stays in the room's own family.
+add_role('snowf', ('#EDE7F7', '#DBD3ED', '#BDB3D7', '#978CB4'))
+add_role('snowc', ('#FDFBFF', '#F0ECF9', '#DAD3EB', '#B4ABCD'))
+
 
 def ellipse(s, cx, cy, rx, ry, c):
     """A filled ellipse. Round props - a seat, a mug, a pot - are round,
@@ -1841,7 +1850,7 @@ def sofa(s, i, j, length):
     DEPTH = 1.7
     LEG, FRAME, SEAT_C, BACK_C = 13, 6, 10, 38
     AT = 0.16                                   # how thick a rail is
-    W, R = 'wood', 'oatw'
+    W, R = 'snowf', 'snowc'
     SEAT_Y = LEG + FRAME                        # the top of the seat rail
     ARM_Y = SEAT_Y + 20                         # the arm bar's underside
     inner_j, inner_len = j + AT, length - 2 * AT
@@ -2382,11 +2391,11 @@ def room(cat=None):
                      # front of it" is more j at the SAME i, not the next
                      # tile along the wall. Mouse and pad at the same j,
                      # further along i, which is to the keyboard's right.
-                     obj(s, keyboard, 2.75, 0.8, DESK_H, dy=2),
+                     obj(s, keyboard, 2.0, 1.55, DESK_H, dy=2),
                      desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6),
                      obj(s, computer, 2.75, -0.15, DESK_H, dy=-6),
                      obj(s, mug, 3.9, 0.1, DESK_H, dy=2),
-                     obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2),
+                     obj(s, mousepad, 2.98, 0.57, DESK_H, dy=2),
                      obj(s, steam, 3.9, 0.1, DESK_H, 0, dy=2))),
         # The seat goes in BEFORE the desk and the back after it, so the
         # desktop laps over the front of the seat and the chair reads as
@@ -2455,11 +2464,11 @@ def desk_corner(s, phase=0):
     contact(s, 2.21, 1.78, 1.2, 1.2, 0.2)
     obj(s, chair, 2.21, 1.78, 'under')
     obj(s, desk, 1.1, 0, 4.1, 2.4)
-    obj(s, keyboard, 2.75, 0.8, DESK_H, dy=2)
+    obj(s, keyboard, 2.0, 1.55, DESK_H, dy=2)
     desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6)
     obj(s, computer, 2.75, -0.15, DESK_H, dy=-6)
     obj(s, mug, 3.9, 0.1, DESK_H, dy=2)
-    obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2)
+    obj(s, mousepad, 2.98, 0.57, DESK_H, dy=2)
     obj(s, chair, 2.21, 1.78, 'back')
     obj(s, steam, 3.9, 0.1, DESK_H, phase, dy=2)
 
