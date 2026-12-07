@@ -1139,6 +1139,22 @@ def wall_shelf(s, p, side, span):
 
 
 # ------------------------------------------------------------- furniture
+def book(s, bi, bj, a, b, h, role, up):
+    """One book as a box rather than a painted stripe: it has a top face,
+    a spine turned down-right and a lit end turned down-left, which is
+    what makes a row of them read as objects standing on a shelf instead
+    of as a bar code across the back of one."""
+    iso_box(s, bi, bj, a, b, h, role, up=up)
+    px = OX + (bi - bj) * TW
+    top = OY + (bi + bj) * TH - up - h
+    e = iso_edge((px + a * TW, top + a * TH), b, -1)
+    for n, (x, y) in enumerate(e):                  # title lines, inset
+        if 1 < n < len(e) - 2 and b * TW > 5:
+            s.rect(x, y + 4, 1, 2, P(role, 3))
+            if h > 16:
+                s.rect(x, y + 9, 1, 1, P(role, 3))
+
+
 def bookshelf(s, i, j, length):
     """Cream carcass against the left wall, its open front facing
     down-right. The near end is drawn as a panel in its own right - a
@@ -1146,14 +1162,12 @@ def bookshelf(s, i, j, length):
     as a box rather than a wall of books with a pale strip beside it."""
     p = (OX + (i - j) * TW, OY + (i + j) * TH)
     SH = 124
-    # The front frame. Everything inside the case - the recessed back, the
-    # shelf boards, the books - is drawn only between STILE and the same
-    # distance from the other end, so what is left of the carcass's own
-    # front face IS the frame: a solid band down each side, across the top
-    # above the highest compartment and across the bottom under the lowest,
-    # already shaded as that face. It also closes the far end, which had
-    # nothing but the open ends of the shelves running off it.
-    STILE = 7
+    # The front frame, thin: everything inside the case is drawn only
+    # between STILE and the same distance from the other end, so what is
+    # left of the carcass's own front face IS the frame, already shaded
+    # as that face. Four pixels, not eight - the case should read as a
+    # case, not as a picture mount round the books.
+    STILE = 4
     iso_box(s, i, j, 1, length, SH, 'cream', foot=3)
     end = iso_edge((p[0] - length * TW, p[1] + length * TH - SH), 1, +1)
     for n, (x, y) in enumerate(end):                # the side panel
@@ -1166,75 +1180,63 @@ def bookshelf(s, i, j, length):
 
     front = iso_edge((p[0] + TW, p[1] + TH), length, -1)
     lo, hi = STILE, len(front) - STILE              # inside the frame
-    # Eight colours rather than six, and no gap step between books: a
-    # shelf with air in it reads as half empty at 1x, where a compartment
-    # is thirteen pixels tall and every gap is a hole in the row.
+    # How deep a book is, and how far the row stands back from the case's
+    # own front plane. The depth is what buys the top face; much more
+    # than this and the face runs up into the shelf above, because a
+    # tile of depth is sixteen pixels of rise and a compartment is only
+    # twenty-two tall.
+    # A book's height on screen is its own height PLUS (depth + width)
+    # times eight, because that is how far its top face rises up-left.
+    # A compartment is twenty-three pixels: 0.22 deep and nine wide at
+    # most leaves fifteen for the book itself, and anything chunkier
+    # climbs straight through the shelf above it.
+    BD, FI = 0.22, 0.06
+    bi = i + 1 - FI - BD
     spines = ('lilac', 'peri', 'peach', 'butter', 'green', 'pink',
               'cream', 'wood')
     for lvl in range(4):
-        base = -16 - lvl * 26
+        base = -16 - lvl * 27
+        up = -base
         for n, (x, y) in enumerate(front):          # the recessed back
             if lo <= n < hi:
-                s.rect(x, y + base - 22, 1, 22, P('cream', 3))
-                s.rect(x, y + base - 22, 1, 4, H('cream', 2, 3))
+                s.rect(x, y + base - 23, 1, 23, P('cream', 3))
+                s.rect(x, y + base - 23, 1, 4, H('cream', 2, 3))
         for n, (x, y) in enumerate(front):          # the shelf's shadow
             if lo <= n < hi:
-                s.rect(x, y + base - 26, 1, 5, P('cream', 4))
-        n, k = lo, lvl * 5
-        flat_at = lo + (hi - lo) * (2 + lvl) // 6   # one stack per shelf
-        flat_done = False
-        while n < hi - 4:
-            role = spines[k % len(spines)]
-            if not flat_done and n >= flat_at and n + 14 <= hi:
-                hh = 6                              # a few lying flat
-                for t in range(14):
-                    x, y = front[n + t]
-                    s.rect(x, y + base - hh, 1, hh, P(role, 1))
-                    s.rect(x, y + base - hh, 1, 2, P(role, 0))
-                    if t > 11:
-                        s.rect(x, y + base - hh, 1, hh, P(role, 2))
-                    s.rect(x, y + base - hh + 3, 1, 1, P(role, 2))
-                r2 = spines[(k + 3) % len(spines)]
-                for t in range(12):                 # a second one on it
-                    x, y = front[n + 1 + t]
-                    s.rect(x, y + base - hh - 5, 1, 5, P(r2, 1))
-                    s.rect(x, y + base - hh - 5, 1, 2, P(r2, 0))
-                    if t > 9:
-                        s.rect(x, y + base - hh - 5, 1, 5, P(r2, 2))
-                n += 14
-                k += 1
-                flat_done = True
-                continue
-            w = 4 + (k * 7) % 6                     # 4 to 9 wide
-            hh = 16 + (k * 11) % 7                  # 16 to 22, which is a
-            #                                         compartment's height
-            if n + w > hi:
-                w = hi - n
-                if w < 3:
-                    break
-            # A book leans only where there is something for it to lean
-            # against: at the end of a run, against the next one along.
-            lean = 3 if (k * 13) % 7 == 0 and n + w + 4 < hi else 0
-            for t in range(w):
-                x, y = front[n + t]
-                d = (lean * t) // max(1, w - 1)
-                top = y + base - hh + d
-                s.rect(x, top, 1, hh - d, P(role, 1))
-                s.rect(x, top, 1, 3, P(role, 0))    # the top edge, lit
-                if t == 0:
-                    s.rect(x, top + 3, 1, hh - d - 3, H(role, 0, 1))
-                elif t == w - 1:
-                    s.rect(x, top + 3, 1, hh - d - 3, P(role, 2))
-                elif w > 4 and t in (1, w - 2):     # two title lines
-                    s.rect(x, top + 5, 1, 2, P(role, 2))
-                    if hh > 18:
-                        s.rect(x, top + 9, 1, 1, P(role, 2))
-            n += w
-            k += 1
+                s.rect(x, y + base - 27, 1, 5, P('cream', 4))
+        # Before the books, not after: they stand four pixels back from
+        # the case's front plane, so the board's own lip belongs in front
+        # of them, and drawn last it cut a pale line across the row.
         for n, (x, y) in enumerate(front):          # the shelf board, which
             if lo <= n < hi:                        # ends at the side panel
                 s.rect(x, y + base, 1, 2, P('cream', 0))
                 s.rect(x, y + base + 2, 1, 1, P('cream', 2))
+        n, k = lo, lvl * 5
+        flat_at = lo + (hi - lo) * (2 + lvl) // 6   # one stack per shelf
+        flat_done = False
+        while n < hi - 7:
+            role = spines[k % len(spines)]
+            if not flat_done and n >= flat_at and n + 22 <= hi:
+                sy = 0                              # three lying flat,
+                for t in range(3):                  # each one shorter
+                    wid = 20 - t * 4
+                    r2 = spines[(k + t * 3) % len(spines)]
+                    book(s, bi + 0.03 * t, j + (n + 2 * t) / float(TW),
+                         BD - 0.03 * t, wid / float(TW), 4, r2, up + sy)
+                    sy += 4
+                n += 22
+                k += 1
+                flat_done = True
+                continue
+            w = 6 + (k * 7) % 4                     # 6 to 9 wide
+            hh = 11 + (k * 11) % 5                  # 11 to 15 tall
+            if n + w > hi:
+                break
+            book(s, bi, j + n / float(TW), BD, w / float(TW), hh, role, up)
+            # A little air after every third or fourth book, the way a
+            # shelf anybody uses has it - not a gap between every pair.
+            n += w + (3 if (k * 5) % 4 == 0 else 0)
+            k += 1
 
 
 def collectibles(s, i, j, lvl):
