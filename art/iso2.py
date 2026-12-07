@@ -1145,7 +1145,15 @@ def bookshelf(s, i, j, length):
     lit top edge, a shaded face and a plinth - so the whole thing reads
     as a box rather than a wall of books with a pale strip beside it."""
     p = (OX + (i - j) * TW, OY + (i + j) * TH)
-    SH = 116
+    SH = 124
+    # The front frame. Everything inside the case - the recessed back, the
+    # shelf boards, the books - is drawn only between STILE and the same
+    # distance from the other end, so what is left of the carcass's own
+    # front face IS the frame: a solid band down each side, across the top
+    # above the highest compartment and across the bottom under the lowest,
+    # already shaded as that face. It also closes the far end, which had
+    # nothing but the open ends of the shelves running off it.
+    STILE = 7
     iso_box(s, i, j, 1, length, SH, 'cream', foot=3)
     end = iso_edge((p[0] - length * TW, p[1] + length * TH - SH), 1, +1)
     for n, (x, y) in enumerate(end):                # the side panel
@@ -1157,25 +1165,26 @@ def bookshelf(s, i, j, length):
         s.rect(x, y + SH - 9, 1, 2, P('cream', 3))
 
     front = iso_edge((p[0] + TW, p[1] + TH), length, -1)
+    lo, hi = STILE, len(front) - STILE              # inside the frame
     spines = ('lilac', 'peach', 'peri', 'butter', 'green', 'oat')
     for lvl in range(4):
         base = -16 - lvl * 26
         for n, (x, y) in enumerate(front):          # the recessed back
-            if 5 < n < len(front) - 6:
+            if lo <= n < hi:
                 s.rect(x, y + base - 22, 1, 22, P('cream', 3))
                 s.rect(x, y + base - 22, 1, 4, H('cream', 2, 3))
         for n, (x, y) in enumerate(front):          # the shelf's shadow
-            if 3 < n < len(front) - 4:
+            if lo <= n < hi:
                 s.rect(x, y + base - 26, 1, 5, P('cream', 4))
-        n, k = 8, lvl * 3
-        while n < len(front) - 14:
+        n, k = lo + 2, lvl * 3
+        while n < hi - 8:
             role = spines[k % len(spines)]
             mode = (k * 11) % 9
             if mode == 0:                           # a gap, for the air
                 n += 7
                 k += 1
                 continue
-            if mode == 1:                           # a few lying flat
+            if mode == 1 and n + 13 <= hi:          # a few lying flat
                 hh = 7
                 for t in range(13):
                     x, y = front[n + t]
@@ -1211,8 +1220,8 @@ def bookshelf(s, i, j, length):
             s.rect(x, y + base - hh + 3, 1, hh - 3, P('cream', 3))
             n += w + 1
             k += 1
-        for n, (x, y) in enumerate(front):          # the shelf board
-            if 3 < n < len(front) - 4:
+        for n, (x, y) in enumerate(front):          # the shelf board, which
+            if lo <= n < hi:                        # ends at the side panel
                 s.rect(x, y + base, 1, 4, P('cream', 0))
                 s.rect(x, y + base + 3, 1, 1, P('cream', 2))
 
@@ -1293,19 +1302,26 @@ def bed(s, i, j, length):
             for t in range(8):                      # a crease or two in it
                 s.put(x - 2 * t, y + t, H('cream', 0, 1))
 
-    PA, PB = 1.4, 0.8
-    for k in range(2):                              # two pillows, on the
-        pi = i + 0.1 + k * PA                       # bare mattress, evenly
-        pj = j + 0.16                               # inset at both ends
+    # Two pillows of the same size, mirrored about the bed's centre line
+    # at i + length/2: 0.175 of a tile clear of the headboard's ends and
+    # 0.15 between them, so the margins at the two ends match each other
+    # as well as the gap in the middle.
+    PA, PB = 1.25, 0.8
+    for k in range(2):
+        pi = i + 0.175 + k * (PA + 0.15)
+        pj = j + 0.16
         px = OX + int((pi - pj) * TW)
         py = OY + int((pi + pj) * TH) - 28
         # Its shadow is its own shape, not a rectangle: a full slab under
         # a pillow with its corners taken off reads as a grey plate with
         # something small sitting on it.
-        for y, (lo, hi) in _iso_super(px - 2, py - 9, int(PA * TW),
+        # Two and a half steps up-left along the grid - the light is
+        # down-right - and on the mattress, not nine pixels up inside the
+        # pillow's own body, where it spread out past it as a grey halo.
+        for y, (lo, hi) in _iso_super(px - 5, py - 3, int(PA * TW),
                                       int(PB * TW / 2), 1.0).items():
             s.rect(lo, y, hi - lo + 1, 1, P('cream', 2))
-        bed_pillow(s, pi, pj, PA, PB, 11, 'cream')
+        bed_pillow(s, pi, pj, PA, PB, 11, 'cream', up=28)
 
     tj = j + DEEP_ - 0.78                           # the throw, folded
     tx = OX + int((i - tj) * TW)                    # across the foot
@@ -1338,16 +1354,26 @@ def _iso_super(px, py, NA, NB, lim):
     return rows
 
 
-def bed_pillow(s, i, j, a, b, h, role):
+def bed_pillow(s, i, j, a, b, h, role, up=0):
     """A pillow lying on the bed: rounded corners, a seam run inside the
     rim, and a middle that is lighter than its edges, so it is plump
     instead of a box with a stair-stepped top."""
     px = OX + int((i - j) * TW)
-    py = OY + int((i + j) * TH) - h
+    py = OY + int((i + j) * TH) - up - h     # up: the surface it lies on
     NA, NB = int(a * TW), int(b * TW / 2)
     outer = _iso_super(px, py, NA, NB, 1.0)
-    for y, (lo, hi) in outer.items():               # the side of it
-        s.rect(lo, y, hi - lo + 1, h + 1, P(role, 2))
+    # The side hangs off the BOTTOM of each column, not off every row of
+    # the silhouette: painting h pixels down from every row smeared the
+    # side colour across everything below the pillow, which is what made
+    # two tidy pillows read as one staggered grey block overhanging the
+    # mattress. Take each column's lowest row and drop the side from there.
+    foot_of = {}
+    for y, (lo, hi) in outer.items():
+        for x in range(lo, hi + 1):
+            if y > foot_of.get(x, -10 ** 9):
+                foot_of[x] = y
+    for x, y in foot_of.items():                    # the side of it
+        s.rect(x, y, 1, h + 1, P(role, 2))
     for lim, dx, dy, c in ((1.0, 0, 0, P(role, 2)),
                            (0.84, 0, 0, H(role, 1, 2)),
                            (0.76, 1, 0, P(role, 1)),
@@ -1397,7 +1423,13 @@ def sofa(s, i, j, length):
     R = 'oatw'
     inner_j, inner_len = j + ARM_D, length - 2 * ARM_D
     iso_box(s, i, j, DEPTH, length, BASE, R, foot=3)
-    iso_box(s, i, inner_j, BACK_T, inner_len, BACK, R, up=BASE)
+    # The back runs the WHOLE length, with the arms butted into its front
+    # face afterwards. Run between the arms' inner edges instead and each
+    # end of it stands exposed as a tall slab a few pixels up and in from
+    # the arm's outer corner - which is the overhang past the near arm.
+    # Full length, both ends land in the same plane as the arm's own outer
+    # face and neither is seen, so the two ends of the sofa match.
+    iso_box(s, i, j, BACK_T, length, BACK, R, up=BASE)
     bp = (OX + int((i - inner_j) * TW), OY + int((i + inner_j) * TH))
     for n, (x, y) in enumerate(iso_edge((bp[0], bp[1] - BASE - BACK),
                                         inner_len, -1)):
@@ -1433,7 +1465,7 @@ def sofa(s, i, j, length):
         # three are centred either way, but the far arm's top face is
         # higher up the screen than the near one's, so a pillow that
         # just clears the arm in j still reads as tucked behind it.
-        cj = inner_j + inner_len * (0.243 + 0.257 * k)
+        cj = inner_j + inner_len * (0.5 + (k - 1) * 0.30)
         bx = OX + int((ci - cj) * TW)
         by = OY + int((ci + cj) * TH) - BASE - 7
         for yy in range(-13, 14):                   # where it presses in:
@@ -1616,6 +1648,82 @@ def pot_plant(s, i, j, big=True, up=0, bloom=False):
                P('lilac', 0) if dy < 2 else P('lilac', 1))
 
 
+def mleaf(s, bx, by, L, ca, sa, lit):
+    """One monstera leaf: a broad blade on a midrib, notched where the
+    stalk meets it and slit three times down each side.
+
+    Drawn face-on in screen space rather than on the floor grid, because
+    a leaf is a thin plane turned toward the light, not a box standing on
+    the floor. Each sample lays a two-pixel block: the midrib and rim
+    directions step by less than two pixels a time, so one pixel a sample
+    would leave the blade full of holes.
+    """
+    for n in range(L + 1):
+        u = n / float(L)
+        # Broad early and held broad, rather than a long taper: a
+        # monstera leaf is nearly as wide as it is long, and a blade that
+        # narrows from the base reads as a frond.
+        half = L * 0.50 * math.sin(math.pi * (u ** 0.62))
+        if half < 1.2:
+            continue
+        for m in range(-int(half), int(half) + 1):
+            t = abs(m) / half
+            if u < 0.20 and t < (0.20 - u) / 0.20:       # the basal notch
+                continue
+            slit = False
+            for k, su in enumerate((0.34, 0.54, 0.74)):  # and the slits,
+                if abs(u - su) * L < 1.9 and t > 0.40 + 0.07 * k:
+                    slit = True                          # cut in from the
+                    break                                # rim, not to it
+            if slit:
+                continue
+            c = P('green', lit if m > 0 else lit + 1)
+            if t > 0.92 or (abs(m) < 1 and half > 4):    # rim and midrib
+                c = P('green', 2)
+            s.rect(int(round(bx + ca * n - sa * m)),
+                   int(round(by + sa * n + ca * m)), 2, 2, c)
+
+
+# dx of the stalk's foot, its height, the blade's length, and the unit
+# direction the blade runs in. Back and tall first, low and near last, so
+# the front leaves overlap the ones behind them - including the two that
+# run outward and down over the rim of the pot.
+MONSTERA = ((-2, 26, 34, -0.12, -0.99, 0), (-22, 20, 30, -0.58, -0.81, 1),
+            (20, 22, 30, 0.52, -0.85, 0), (-28, 12, 26, -0.93, -0.37, 1),
+            (26, 10, 26, 0.94, -0.34, 0), (-10, 8, 26, -0.42, -0.91, 1),
+            (-24, 4, 24, -0.96, 0.28, 1), (22, 3, 24, 0.97, 0.24, 0))
+
+
+def monstera(s, i, j):
+    """A full monstera in a floor pot: eight broad slit leaves, each on
+    its own stalk out of the soil, the lowest two spilling over the rim,
+    and the tallest about level with the top of the wainscoting."""
+    cx, cy = grid(i, j)
+    w, ph = 17, 30
+    pool(s, cx, cy, w + 5, (w + 5) // 2, 0.18)
+    s.rect(cx - w, cy - ph, w * 2, ph, P('lilac', 1))       # the pot
+    s.rect(cx - w, cy - ph, w, ph, P('lilac', 2))
+    s.rect(cx + w // 2, cy - ph, w // 2, ph, H('lilac', 0, 1))
+    s.rect(cx - w, cy - 5, w * 2, 5, P('lilac', 3))
+    ry = (w + 2) // 3
+    my = cy - ph - 2                                        # its mouth
+    ellipse(s, cx, my, w + 2, ry + 1, P('lilac', 0))
+    ellipse(s, cx, my, w - 1, ry, P('lilac', 3))
+    ellipse(s, cx, my + 1, w - 3, ry - 1, P('wood', 3))     # and the soil
+    for dx, hgt, L, ca, sa, lit in MONSTERA:
+        for k in range(hgt + 1):                    # the stalk, leaning
+            u = k / float(hgt)                      # out of the soil
+            s.rect(int(round(cx + dx * u * u)), my + 1 - k, 2, 1,
+                   P('green', 1 + lit))
+        mleaf(s, cx + dx, my + 1 - hgt, L, ca, sa, lit)
+    for dy in range(0, ry + 2):                     # the near lip last, so
+        half = (w + 2) * math.sqrt(max(0.0, 1 - (dy / float(ry + 1)) ** 2))
+        if half < 1:                                # the stalks rise from
+            continue                                # inside the pot
+        s.rect(int(round(cx - half)), my + dy, int(round(half * 2)), 1,
+               P('lilac', 0) if dy < 2 else P('lilac', 1))
+
+
 def peonies(s, i, j, up=0):
     """A small vase of pink and cream peonies for the top of the
     bookshelf: round ruffled heads with a darker eye, a few leaves, in a
@@ -1779,22 +1887,26 @@ def room(cat=None):
     cat = cat or miso()
     items = [
         (3, lambda: (obj(s, bookshelf, 0, 1, 3),
-                     obj(s, collectibles, 0, 1, 3),
-                     obj(s, peonies, 0, 1.1, 116))),
+                     obj(s, peonies, 0, 1.1, 124))),
         (4, lambda: (contact(s, 1.1, 0, 5, 2),
                      obj(s, desk, 1.1, 0, 5.4, 1.3),
                      glow(s, *grid(4, 0, 44), bands=((34, 0.12),
                                                      (20, 0.26))),
-                     obj(s, keyboard, 2.1, -0.05, DESK_H, dy=8),
+                     # Straight out from the middle of the monitor: the
+                     # monitor faces down-left into the room, so "in
+                     # front of it" is more j at the SAME i, not the next
+                     # tile along the wall. Mouse and pad at the same j,
+                     # further along i, which is to the keyboard's right.
+                     obj(s, keyboard, 2.0, 0.45, DESK_H, dy=2),
                      desk_shadow(s, 2.0, -0.15, DESK_H, 18, 8, dy=-6),
                      obj(s, computer, 2.0, -0.15, DESK_H, dy=-6),
                      obj(s, deskplant, 5.4, -0.15, DESK_H, dy=-2),
                      obj(s, pencup, 4.8, -0.15, DESK_H, dy=-2),
                      obj(s, stickies, 4.7, 0.25, DESK_H, dy=2),
                      obj(s, mug, 4.1, -0.1, DESK_H, dy=2),
-                     obj(s, mousepad, 3.4, 0.1, DESK_H, dy=8),
+                     obj(s, mousepad, 3.2, 0.45, DESK_H, dy=2),
                      obj(s, steam, 4.1, -0.1, DESK_H, 0, dy=2))),
-        (4.6, lambda: obj(s, chair, 3.4, 1.25)),
+        (4.6, lambda: obj(s, chair, 2.0, 1.75)),
         (6, lambda: (contact(s, 6.7, 0, 3, 3.1), obj(s, bed, 6.7, 0, 3))),
         (5.2, lambda: (glow(s, *wall(5.9, -1, 118),
                             bands=((70, 0.14), (42, 0.26))),
@@ -1804,7 +1916,10 @@ def room(cat=None):
         (9, lambda: (contact(s, 9.8, 0, 1, 1), obj(s, bedside, 9.8, 0),
                      obj(s, clock, 9.85, 0.08, 46))),
         (11, lambda: (contact(s, 0, 7, 2, 3), obj(s, sofa, 0, 7, 3))),
-        (11, lambda: obj(s, pot_plant, 11, 0, True)),
+        # Off the wall and a tile in from the nightstand: a monstera
+        # spreads nearly two tiles across, and against j = 0 its leaves
+        # ran off the right edge of the canvas entirely.
+        (12, lambda: obj(s, monstera, 11.6, 1.45)),
         # The cat's bed and bowl, moved off the back wall to the near end
         # of the sofa - the end toward the front-left corner - standing on
         # the floor beside the arm with a tile between them, so neither
@@ -1816,7 +1931,6 @@ def room(cat=None):
                       foot_shadow(s, CAT_AT[0], CAT_AT[1], 22, 10, 0.12),
                       s.blit(cat, grid(*CAT_AT)[0] - cat.w // 2,
                              grid(*CAT_AT)[1] - cat.h + 1))),
-        (22, lambda: obj(s, pot_plant, 11, 11, True, 0, True)),
     ]
     for _, fn in sorted(items, key=lambda t: t[0]):
         fn()
@@ -1831,15 +1945,15 @@ def desk_corner(s, phase=0):
     the room can be drawn the same way."""
     contact(s, 1.1, 0, 5, 2)
     obj(s, desk, 1.1, 0, 5.4, 1.3)
-    obj(s, keyboard, 2.1, -0.05, DESK_H, dy=8)
+    obj(s, keyboard, 2.0, 0.45, DESK_H, dy=2)
     desk_shadow(s, 2.0, -0.15, DESK_H, 18, 8, dy=-6)
     obj(s, computer, 2.0, -0.15, DESK_H, dy=-6)
     obj(s, deskplant, 5.4, -0.15, DESK_H, dy=-2)
     obj(s, pencup, 4.8, -0.15, DESK_H, dy=-2)
     obj(s, stickies, 4.7, 0.25, DESK_H, dy=2)
     obj(s, mug, 4.1, -0.1, DESK_H, dy=2)
-    obj(s, mousepad, 3.4, 0.1, DESK_H, dy=8)
-    obj(s, chair, 3.4, 1.25)
+    obj(s, mousepad, 3.2, 0.45, DESK_H, dy=2)
+    obj(s, chair, 2.0, 1.75)
     obj(s, steam, 4.1, -0.1, DESK_H, phase, dy=2)
 
 
