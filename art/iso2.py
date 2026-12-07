@@ -401,9 +401,10 @@ def computer(s, i, j, up, dy=0):
     """
     x, y = grid(i, j, up)
     y += dy
-    span, MH, D = 1.9, 46, 7
+    span, MH, D = 1.9, 46, 5
+    BEZ, CHIN = 4, 7                    # thin all round, heavier underneath
     w = int(span * TW)
-    edge = iso_edge((x - w // 2, y - w // 4 - 22), span, +1)
+    edge = iso_edge((x - w // 2, y - w // 4 - 20), span, +1)
     n_end = len(edge) - 1
 
     def inset(n):                       # how far the rounded corner eats
@@ -412,12 +413,9 @@ def computer(s, i, j, up, dy=0):
 
     # Three faces and no fourth. The monitor is a thin box standing on
     # the desk, and from here only its front, its top and its down-right
-    # end can be seen - the back points away. It used to be drawn as a
-    # whole second plane offset up and right, which is why it stuck out
-    # past the bezel on two sides and read as a second monitor behind
-    # the first. The depth is now carried by the end and the top, swept
-    # back up-right along the 2:1 lines, D pixels deep: the same
-    # thickness, and none of it facing the wrong way.
+    # end can be seen - the back points away. The depth is carried by
+    # the end and the top, swept back up-right along the 2:1 lines, D
+    # pixels deep: a slim casing, not a box.
     # Each step back is two pixels across and one up, so a one-pixel
     # stamp per step leaves a gap at every odd column - the checkerboard
     # you get from sweeping an iso edge by hand. Two wide exactly tiles
@@ -436,40 +434,63 @@ def computer(s, i, j, up, dy=0):
         k = max(0, t - (D - 3))
         s.rect(ex + 2 * t, ey - t - MH + 3 + k, 2, MH - 6 - 2 * k,
                P('cream', 2) if t else H('cream', 1, 2))
+    gl_top = MH - BEZ                   # the glass, measured from the foot
+    gl_bot = CHIN
     for n, (ex, ey) in enumerate(edge):
         k = inset(n)
         s.rect(ex, ey - MH + k, 1, MH - 2 * k, H('cream', 0, 1))
         s.rect(ex, ey - MH + k, 1, 1, P('cream', 0))
         s.rect(ex, ey - k - 1, 1, 1, P('cream', 2))
-        if not 5 < n < n_end - 5:
+        if not BEZ - 1 < n < n_end - (BEZ - 1):
             continue
-        s.rect(ex, ey - MH + 6, 1, MH - 12, P('screen', 1))     # the glass
-        s.rect(ex, ey - MH + 6, 1, 4, H('lilac', 0, 1))         # a title bar
-        if n < 11:                                              # a sidebar
-            s.rect(ex, ey - MH + 11, 1, MH - 18, H('peri', 0, 1))
-        elif 13 < n < n_end - 9:                            # and rows
-            for k2, (role, hgt) in enumerate(
-                    (('peri', 3), ('lilac', 3), ('peri', 2), ('lilac', 3))):
-                s.rect(ex, ey - MH + 13 + k2 * 6, 1, hgt, P(role, 0))
-    for n in range(6, 20):                       # the glare, down a corner
+        u = (n - BEZ) / float(n_end - 2 * BEZ)   # across the screen, 0..1
+        s.rect(ex, ey - gl_top, 1, gl_top - gl_bot, P('peri', 0))  # paper
+        s.rect(ex, ey - gl_top + 7, 1, gl_top - gl_bot - 7,
+               H('peri', 0, 1))                  # a two-band wallpaper
+        s.rect(ex, ey - gl_top, 1, 3, P('cream', 0))        # the menu bar
+        s.rect(ex, ey - gl_top + 3, 1, 1, H('peri', 1, 2))
+        if 0.04 < u < 0.10 or 0.14 < u < 0.20:              # two menu words
+            s.rect(ex, ey - gl_top + 1, 1, 1, P('lilac', 2))
+        if u > 0.88:                                        # a clock at the
+            s.rect(ex, ey - gl_top + 1, 1, 1, P('lilac', 2))  # right end
+        if 0.06 < u < 0.20:                      # three folders down the
+            for f in range(3):                   # left of the wallpaper
+                fy = ey - gl_top + 8 + f * 9
+                s.rect(ex, fy, 1, 5, P('butter', 1))
+                s.rect(ex, fy, 1, 1, P('butter', 0))
+                s.rect(ex, fy + 6, 1, 1, H('peri', 1, 2))   # its label
+        if 0.34 < u < 0.86:                      # one small open window
+            wy = ey - gl_top + 11
+            hgt = gl_top - gl_bot - 11 - 5
+            s.rect(ex, wy, 1, hgt, P('cream', 0))
+            s.rect(ex, wy, 1, 3, H('lilac', 0, 1))          # its title bar
+            s.rect(ex, wy + hgt, 1, 1, P('lilac', 2))       # and its shadow
+            if 0.36 < u < 0.40:                             # a close dot
+                s.rect(ex, wy + 1, 1, 1, P('pink', 1))
+            if 0.42 < u < 0.82:                             # lines of text
+                for k2 in range(3):
+                    s.rect(ex, wy + 6 + k2 * 5, 1, 2, H('peri', 0, 1))
+    for n in range(BEZ + 1, BEZ + 13):           # the glare, down a corner
         ex, ey = edge[n]
-        s.rect(ex, ey - MH + 7 + (n - 6) // 2, 1, 5, P('screen', 0))
-    for t in (0, 1, 2):                          # three dots in the bar
-        ex, ey = edge[7 + t * 3]
-        s.rect(ex, ey - MH + 7, 1, 2, P('cream', 0))
+        s.rect(ex, ey - gl_top + 1 + (n - BEZ) // 2, 1, 4, P('screen', 0))
+    ex, ey = edge[n_end // 2]                    # a webcam in the top bezel
+    s.rect(ex, ey - MH + 1, 1, 2, P('slab', 1))
+    ex, ey = edge[n_end // 2]                    # and a power light below
+    s.rect(ex, ey - 4, 1, 1, P('green', 0))
     # The cable, before the neck so the neck covers where it leaves the
     # back of the casing: down behind the post, then a loose turn across
     # the desk, which is the one line on the whole piece that is allowed
     # not to be on the 2:1 stair, because a cable is not architecture.
-    for t in range(17):
-        u = t / 16.0
-        s.rect(int(round(x + 5 + 3 * u * u)), y - 21 + t, 2, 1, P('slab', 1))
+    for t in range(14):
+        u = t / 13.0
+        s.rect(int(round(x + 5 + 3 * u * u)), y - 18 + t, 2, 1, P('slab', 1))
     for t in range(8):
         s.rect(x + 8 + t * 2, y - 5 + (t * t) // 5, 2, 2, P('slab', 1))
-    s.rect(x - 3, y - 24, 3, 18, H('cream', 0, 1))      # the neck
-    s.rect(x, y - 24, 3, 18, P('cream', 2))
-    ellipse(s, x, y - 4, 11, 5, P('cream', 2))          # the foot: about
-    ellipse(s, x, y - 6, 11, 5, H('cream', 0, 1))       # the neck's width
+    s.rect(x - 4, y - 19, 4, 14, H('cream', 0, 1))      # a short, broad neck
+    s.rect(x, y - 19, 4, 14, P('cream', 2))
+    ellipse(s, x, y - 3, 12, 5, P('cream', 3))          # the foot: a flat
+    ellipse(s, x, y - 4, 12, 5, P('cream', 2))          # oval, its edge in
+    ellipse(s, x, y - 6, 12, 5, H('cream', 0, 1))       # shade under the lip
     ellipse(s, x + 2, y - 7, 7, 3, P('cream', 0))       # and a few more
 
 
@@ -1117,42 +1138,97 @@ def picture(s, p, side, span, kind='sunset'):
 
 
 def wall_shelf(s, p, side, span):
-    """A small shelf with a plant and a few books on it."""
-    edge = iso_edge(p, span, side)
-    for x, y in edge:
-        s.rect(x, y, 1, 6, P('cream', 1))           # the board
-        s.rect(x, y, 1, 2, P('cream', 0))
-        s.rect(x, y + 6, 1, 2, P('cream', 2))
-    for n, (x, y) in enumerate(edge):               # a bracket at each end
-        if n in (6, 7, len(edge) - 8, len(edge) - 7):
-            s.rect(x, y + 8, 1, 8, P('cream', 2))
-    for n, w, hh, role in ((8, 6, 15, 'lilac'), (15, 4, 12, 'cream'),
-                           (25, 5, 17, 'peri'), (31, 6, 12, 'wood')):
-        if n + w >= len(edge):
+    """A shelf on the wall drawn as a shelf and not as a stripe: a slab
+    whose top face you can see, a front edge with real thickness, a
+    shaded underside, a bracket under each end, and a few things
+    standing on it with three faces and a contact shadow apiece.
+
+    Flat it was a band of colour painted on the wall. What says shelf is
+    the top face - the plane you look down on - and the shadow the board
+    throws on the wall under it.
+    """
+    DEP, TT = 7, 3                              # how far it stands out
+    slab = iso_slab if side > 0 else iso_slab_l
+    slab(s, p, span, DEP, P('cream', 0), P('cream', 1), h=TT)
+    fp = (p[0] - side * 2 * DEP, p[1] + DEP)    # its front top edge
+    fedge = iso_edge(fp, span, side)
+    for x, y in fedge:
+        s.put(x, y, H('cream', 0, 1))           # the lit front arris
+        s.rect(x, y + TT, 1, 2, P('cream', 3))  # and the shaded underside
+    for frac in (0.16, 0.78):                   # a bracket at each end
+        bx, by = fedge[int(frac * (len(fedge) - 1))]
+        for t in range(DEP):
+            hgt = 8 - t * 8 // DEP
+            x = bx + side * 2 * t
+            s.rect(x, by + TT + 1 - t, 2, hgt, P('cream', 2))
+            s.rect(x, by + TT + 1 - t, 2, 1, H('cream', 0, 1))
+    half = DEP // 2                             # the line things stand on
+    mid = iso_edge((p[0] - side * 2 * half, p[1] + half), span, side)
+    for n0, w, hh, role, lean in ((4, 6, 19, 'lilac', 0),
+                                  (11, 5, 16, 'peri', 0),
+                                  (17, 6, 17, 'peach', 3)):
+        if n0 + w + 3 >= len(mid):
             break
+        pts = []
         for t in range(w):
-            x, y = edge[n + t]
-            s.rect(x, y - hh, 1, hh, P(role, 1))
-            s.rect(x, y - hh, 1, 2, P(role, 0))
-            if t in (1, w - 2):                     # a band on each spine
-                s.rect(x, y - hh + 4, 1, 2, P(role, 2))
+            x, y = mid[n0 + t]
+            d = (lean * t) // max(1, w - 1)
+            pts.append((x, y - hh + d))
+            s.rect(x, y - hh + d, 1, hh - d, P(role, 1))
+            s.rect(x, y - hh + d, 1, 2, P(role, 0))
+            if t == 0:
+                s.rect(x, y - hh + d + 2, 1, hh - d - 2, H(role, 0, 1))
+            elif t == w - 1:
+                s.rect(x, y - hh + d + 2, 1, hh - d - 2, P(role, 2))
+            s.put(x, y - 1, P('cream', 3))      # what it drops on the board
+        sweep_up(s, pts, 3, P(role, 0), dx=side * 2, dy=-1)
+    n0 = 26                                     # and a candle at the end
+    if n0 + 7 < len(mid):
+        cx, cy = mid[n0 + 3]
+        for t in range(7):
+            x, y = mid[n0 + t]
+            c = H('cream', 0, 1) if t < 2 else (
+                P('cream', 2) if t > 4 else P('cream', 1))
+            s.rect(x, y - 10, 1, 10, c)
+            s.put(x, y - 1, P('cream', 3))
+        ellipse(s, cx, cy - 11, 3, 2, P('cream', 0))
+        s.rect(cx, cy - 13, 1, 2, P('taupe', 2))        # the wick
+        s.rect(cx - 1, cy - 16, 3, 3, P('butter', 1))   # and its flame
+        s.rect(cx, cy - 15, 1, 2, P('butter', 0))
 
 
 # ------------------------------------------------------------- furniture
-def book(s, bi, bj, a, b, h, role, up):
-    """One book as a box rather than a painted stripe: it has a top face,
-    a spine turned down-right and a lit end turned down-left, which is
-    what makes a row of them read as objects standing on a shelf instead
-    of as a bar code across the back of one."""
-    iso_box(s, bi, bj, a, b, h, role, up=up)
+def book(s, bi, bj, a, b, h, role, up, lean=0):
+    """One book, spine-on: the spine is nearly the whole of it, with two
+    pixels of top edge swept back for thickness, a lit edge down the side
+    it turns toward the light and a dark one down the other.
+
+    Drawn as a proper box it was a crate - the top face of a box a by b
+    tiles is (a + b) * 8 pixels deep on screen, so even a thin book wore
+    a lid half as tall as itself, and the lid's back corner climbed over
+    the shelf board above and out past the side of the frame. At this
+    size a book is a spine.
+    """
     px = OX + (bi - bj) * TW
-    top = OY + (bi + bj) * TH - up - h
-    e = iso_edge((px + a * TW, top + a * TH), b, -1)
-    for n, (x, y) in enumerate(e):                  # title lines, inset
-        if 1 < n < len(e) - 2 and b * TW > 5:
-            s.rect(x, y + 4, 1, 2, P(role, 3))
+    ty = OY + (bi + bj) * TH - up - h
+    spine = iso_edge((px + a * TW, ty + a * TH), b, -1)
+    n_end = max(1, len(spine) - 1)
+    pts = []
+    for n, (x, y) in enumerate(spine):
+        d = (lean * n) // n_end                     # a book may lean
+        top = y + d
+        pts.append((x, top))
+        s.rect(x, top, 1, h - d, P(role, 1))
+        s.rect(x, top, 1, 2, P(role, 0))            # its thin top edge
+        if n == 0:
+            s.rect(x, top + 2, 1, h - d - 2, H(role, 0, 1))
+        elif n == n_end:
+            s.rect(x, top + 2, 1, h - d - 2, P(role, 2))
+        elif 1 < n < n_end - 1 and n_end > 5:
+            s.rect(x, top + 5, 1, 2, P(role, 3))    # title lines
             if h > 16:
-                s.rect(x, y + 9, 1, 1, P(role, 3))
+                s.rect(x, top + 10, 1, 1, P(role, 3))
+    sweep_up(s, pts, int(a * TW), P(role, 0), dx=-2, dy=-1)
 
 
 def bookshelf(s, i, j, length):
@@ -1185,15 +1261,14 @@ def bookshelf(s, i, j, length):
     # than this and the face runs up into the shelf above, because a
     # tile of depth is sixteen pixels of rise and a compartment is only
     # twenty-two tall.
-    # What a book may be: its top face rises up-left as it goes back, so
-    # the corner that threatens the shelf above is the back one, and the
-    # whole thing fits only while
+    # How deep a book stands and how far back from the case's own front
+    # plane. The top edge rises up-left as it goes back, so the corner
+    # that threatens the shelf above - and the side of the frame - is the
+    # back one, and a book fits only while
     #     height <= compartment - 32 * (setback + depth).
-    # Its WIDTH does not come into it - that corner is the same however
-    # wide the spine - which is why the books can be chunky across and
-    # the depth is what had to be paid for, in compartments two pixels
-    # deeper apiece.
-    BD, FI = 0.26, 0.06
+    # Two pixels of depth is what buys a top edge you can see without
+    # buying a lid, and it leaves room for books twenty-odd tall.
+    BD, FI = 0.08, 0.03
     bi = i + 1 - FI - BD
     spines = ('lilac', 'peri', 'peach', 'butter', 'green', 'pink',
               'cream', 'wood')
@@ -1219,24 +1294,25 @@ def bookshelf(s, i, j, length):
         flat_done = False
         while n < hi - 7:
             role = spines[k % len(spines)]
-            if not flat_done and n >= flat_at and n + 24 <= hi:
+            if not flat_done and n >= flat_at and n + 28 <= hi:
                 sy = 0                              # three lying flat,
                 for t in range(3):                  # each narrower AND
                     wid = 22 - t * 4                # shallower than the
                     r2 = spines[(k + t * 3) % len(spines)]
-                    book(s, bi + 0.04 * t, j + (n + 2 * t) / float(TW),
-                         BD - 0.04 * t, wid / float(TW), 5, r2, up + sy)
-                    sy += 5                         # one under it, which
-                n += 24                             # is what keeps the
-                #                                     top face inside
+                    book(s, bi, j + (n + 2 * t) / float(TW),
+                         BD, wid / float(TW), 5, r2, up + sy)
+                    sy += 5
+                n += 26
                 k += 1
                 flat_done = True
                 continue
             w = 6 + (k * 7) % 4                     # 6 to 9 wide
-            hh = 16 + (k * 11) % 4                  # 16 to 19 tall
-            if n + w > hi:
-                break
-            book(s, bi, j + n / float(TW), BD, w / float(TW), hh, role, up)
+            hh = 18 + (k * 11) % 7                  # 18 to 24 tall
+            if n + w + 4 > hi:                      # room for the top edge
+                break                               # to lean back inside
+            lean = 3 if (k * 13) % 7 == 0 and n + w + 9 < hi else 0
+            book(s, bi, j + n / float(TW), BD, w / float(TW), hh, role,
+                 up, lean)
             # A little air after every third or fourth book, the way a
             # shelf anybody uses has it - not a gap between every pair.
             n += w + (3 if (k * 5) % 4 == 0 else 0)
@@ -1916,7 +1992,7 @@ def room(cat=None):
     obj(s, curtain, wall(1.45, +1, SILL - 10), +1, 36, GLASS + 16)
     obj(s, curtain, wall(4.95, +1, SILL - 10), +1, 36, GLASS + 16)
     obj(s, curtain_rod, wall(1.3, +1, SILL + GLASS + 10), +1, 156)
-    obj(s, wall_shelf, wall(6.2, +1, 120), +1, 1)
+    obj(s, wall_shelf, wall(6.1, +1, 118), +1, 1.3)
     obj(s, picture, wall(0.3, +1, 128), +1, 1, 'sunset')
     obj(s, picture, wall(8, +1, 136), +1, 1, 'flower')
     obj(s, picture, wall(9.8, +1, 116), +1, 1, 'heart')
@@ -1958,7 +2034,11 @@ def room(cat=None):
                      obj(s, mug, 3.9, 0.1, DESK_H, dy=2),
                      obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2),
                      obj(s, steam, 3.9, 0.1, DESK_H, 0, dy=2))),
-        (4.6, lambda: obj(s, chair, 2.0, 1.9)),
+        # The seat goes in BEFORE the desk and the back after it, so the
+        # desktop laps over the front of the seat and the chair reads as
+        # tucked under rather than parked in front of the desk.
+        (3.9, lambda: obj(s, chair, 2.0, 1.8, 'under')),
+        (4.6, lambda: obj(s, chair, 2.0, 1.8, 'back')),
         (6, lambda: (contact(s, 6.7, 0, 3, 3.1), obj(s, bed, 6.7, 0, 3))),
         (5.2, lambda: (glow(s, *wall(5.9, -1, 118),
                             bands=((70, 0.14), (42, 0.26))),
@@ -1996,13 +2076,14 @@ def desk_corner(s, phase=0):
     coordinates. Step 1's whole test: if this reads at 1x, the rest of
     the room can be drawn the same way."""
     contact(s, 1.1, 0, 4.1, 2.4)
+    obj(s, chair, 2.0, 1.8, 'under')
     obj(s, desk, 1.1, 0, 4.1, 2.4)
     obj(s, keyboard, 2.0, 0.8, DESK_H, dy=2)
     desk_shadow(s, 2.0, -0.15, DESK_H, 18, 8, dy=-6)
     obj(s, computer, 2.0, -0.15, DESK_H, dy=-6)
     obj(s, mug, 3.9, 0.1, DESK_H, dy=2)
     obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2)
-    obj(s, chair, 2.0, 1.9)
+    obj(s, chair, 2.0, 1.8, 'back')
     obj(s, steam, 3.9, 0.1, DESK_H, phase, dy=2)
 
 
