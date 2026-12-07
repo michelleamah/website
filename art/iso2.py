@@ -1735,79 +1735,86 @@ def back_panel(s, i, j, span, h, up, role, heart=None, e=3.2):
                 s.put(x, y, H(heart, 1, 2))
 
 
-def throw_pillow(s, i, j, span, h, role, up, heart=None, lean=2, e=2.8):
-    """A throw pillow leaning on the sofa's back: thin, puffy, and on the
-    grid rather than stamped flat on the picture plane.
+def _sq_mask(nx, ny, e=5.0, tilt=0.24):
+    """The big cushion's outline: a square stood up on one corner and
+    turned a little off square, its edges bowed out and its corners
+    pinched - the shape a stuffed cushion takes when the seams run
+    corner to corner instead of round a rim. It rests on that bottom
+    corner, so what sinks into the seat is a point, not a flat edge.
+    """
+    ct, st = math.cos(tilt), math.sin(tilt)
+    k = abs(nx * ct + ny * st) ** e + abs(-nx * st + ny * ct) ** e
+    return None if k > 1.0 else k
+
+
+def _rd_mask(nx, ny, e=2.5):
+    """And the little one's: round, wider than it is tall, with the
+    bottom cut off flat where its weight spreads into the seat."""
+    if ny > 0.76:
+        return None
+    k = abs(nx) ** e + abs(ny * 0.94) ** e
+    return None if k > 1.0 else k
+
+
+def throw_pillow(s, i, j, span, h, role, up, heart=None, lean=2,
+                 mask=_sq_mask):
+    """A throw pillow on the sofa: a shape in the picture plane, stood on
+    the seat at a point taken off the floor grid.
+
+    The back cushions it leans on are on the grid, and so is everything
+    else in the room - but a square cushion sheared on to a 2:1 plane
+    stops reading as a square. It becomes a lozenge, which is what the
+    three it replaces were. A loose cushion is the one thing in a room
+    that genuinely has no axis of its own: somebody dropped it there, so
+    it faces wherever it fell. Drawing it flat and turning it a little
+    off square is what lets the corners stay corners.
 
     Two panels, not a stack of them: the front face, and one behind it
-    at 86 per cent, pushed back along the 2:1 lines. What shows of the
-    back panel is a crescent up and to the left of the front one - thick
-    through the middle of each edge, tapering away to nothing at the
-    pinched corners, which is how a pillow's side actually behaves and
-    what a box's parallel side never does. Six or seven panels on a
-    curve of scales looked right in principle and came out scalloped:
-    every pair of ellipses at different sizes crosses twice, and a
-    dozen such crossings along an edge is a fur collar.
-
-    The lean is a shear along the same lines - each row pushed back by
-    an amount that falls off toward the foot - so the top rests on the
-    backrest while the foot stays sunk in the seat. Tipping the whole
-    shape instead means dropping a row here and there, and every dropped
-    row is a white line across the face of it.
+    at 95 per cent, pushed down and to the left so its thickness shows
+    along the bottom edge, thick through the middle and tapering to
+    nothing at the corners - which is how a stuffed pillow's side
+    behaves and what a box's parallel side never does.
     """
-    D = max(2, int(span * TW) // 7)             # thin: what shows of
-    #                                             the back panel is about
-    #                                             a quarter of the width
-    p = (OX + int((i - j) * TW), OY + int((i + j) * TH) - up - h)
-    edge = iso_edge(p, span, -1)
-    n_end = max(1, len(edge) - 1)
+    D = max(2, int(span * TW) // 9)
+    cx = OX + int((i - j) * TW)
+    cy = OY + int((i + j) * TH) - up - h // 2
+    hw, hh = max(1, int(span * TW) // 2), max(1, h // 2)
 
-    def panel(back, up2, scale, shade):
-        for n, (x, y) in enumerate(edge):
-            nx = (2.0 * n / n_end - 1) / scale
-            if abs(nx) > 1:
-                continue
-            for r in range(h):
-                ny = (2.0 * r / (h - 1.0) - 1) / scale
-                if abs(ny) > 1 or abs(nx) ** e + abs(ny) ** e > 1.0:
+    def panel(ox, oy, scale, shade):
+        for dx in range(-hw, hw + 1):
+            nx = dx / float(hw) / scale
+            for dy in range(-hh, hh + 1):
+                ny = dy / float(hh) / scale
+                k = mask(nx, ny)
+                if k is None:
                     continue
-                s.put(x - 2 * back, y + r - back - up2, shade(nx, ny))
+                s.put(cx + dx + ox, cy + dy + oy, shade(nx, ny, k))
 
-    # The lean lives in where the BACK panel sits, not in a shear of the
-    # front one. Sheared, each row has to move back a whole number of
-    # pixels, the shift lands in four steps over twenty-one rows, and
-    # every step shows as a seam running across the face of the pillow -
-    # the shading either side of it comes from slightly different points
-    # on the curve. Lifting the back panel instead tips the volume and
-    # leaves the face it is read from untouched.
-    panel(D, lean, 0.93, lambda nx, ny: H(role, 1, 2) if ny < -0.3
-          else P(role, 2))
+    panel(-D, D - lean, 0.95,
+          lambda nx, ny, k: P(role, 2) if ny > -0.2 else H(role, 1, 2))
 
-    def lit(nx, ny):
-        k = abs(nx) ** e + abs(ny) ** e
-        if k > 0.80:
+    def lit(nx, ny, k):
+        # Three flat tones, not a five-band gradient. A cushion this
+        # size is read as a shape, and a shape with a soft airbrushed
+        # middle reads as a balloon; the bands have to stop somewhere
+        # the eye can find.
+        if k > 0.90:
             return P(role, 2)                   # the seam round the rim
-        if k > 0.64:
-            return H(role, 1, 2)
-        d = math.sqrt((nx - 0.26) ** 2 + (ny - 0.22) ** 2)
-        return (P(role, 0) if d < 0.32 else
-                H(role, 0, 1) if d < 0.60 else
-                P(role, 1) if d < 0.86 else H(role, 1, 2))
+        d = math.sqrt((nx - 0.22) ** 2 + (ny - 0.16) ** 2)
+        return P(role, 0) if d < 0.56 else P(role, 1)
 
     panel(0, 0, 1.0, lit)
     if not heart:
         return
-    hw, hh = len(HEART[0]), len(HEART)
-    cx, cy = edge[n_end // 2]
-    r0 = h // 2 - hh // 2
+    mw, mh = len(HEART[0]), len(HEART)
     for n, row in enumerate(HEART):
         for m, ch in enumerate(row):
             if ch != 'X':
                 continue
-            x = cx - hw // 2 + m
-            y = cy + r0 + n
+            x = cx - mw // 2 + m
+            y = cy - mh // 2 + n
             s.put(x, y, P(heart, 1) if n else P(heart, 0))
-            if n > 1 and m < hw // 2 - 1:
+            if n > 1 and m < mw // 2 - 1:
                 s.put(x, y, H(heart, 1, 2))
 
 
@@ -1878,40 +1885,37 @@ def sofa(s, i, j, length):
     for n, (x, y) in enumerate(iso_edge((bx0, by0), inner_len, -1)):
         s.rect(x, y, 1, 4, P(R, 2))
 
-    # The three throw pillows. They used to be drawn face-on in screen
-    # space - a superellipse stamped flat on the picture plane - so they
-    # sat at a diagonal to the sofa holding them and read as floating in
-    # front of it rather than leaning on it. Each is built the way the
-    # back cushions are: a shallow box on the grid for its top face and
-    # its lit end, and the rounded panel over its front, which is the
-    # same plane as the back cushions' own fronts and so takes the same
-    # 2:1 angle. Evenly spaced, the heart in the middle.
-    PW, PH = 0.72, 21
-    p_up = SEAT_Y + SEAT_C - 2                  # its foot in the seat
-    for k, (role, heart) in enumerate((('lilac', None), ('peach', 'pink'),
-                                       ('peri', None))):
-        cj = inner_j + inner_len * (0.5 + (k - 1) * 0.33) - PW / 2
-        pi = i + AT + BD
-        # What it presses into the back cushion behind it: its own
-        # outline, a shade larger, painted on the cushion's front plane
-        # before the pillow goes over it.
-        sp = (OX + int((pi - cj + 0.02) * TW),
-              OY + int((pi + cj - 0.02) * TH) - p_up - PH - 1)
-        s_end = max(1, int((PW + 0.04) * TW))
-        for n, (x, y) in enumerate(iso_edge(sp, PW + 0.04, -1)):
-            nx = 2.0 * n / s_end - 1
-            for r in range(PH + 1):
-                ny = 2.0 * r / PH - 1
-                if abs(nx) ** 2.1 + abs(ny) ** 2.1 <= 1.0:
-                    s.put(x, y + r, P(R, 2))
-        throw_pillow(s, pi, cj, PW, PH, role, p_up, heart)
-        # And what it drops on the seat it stands on, run forward along
-        # the grid from its foot rather than straight down the screen.
-        fx = OX + int((pi - cj) * TW)
-        fy = OY + int((pi + cj) * TH) - SEAT_Y - SEAT_C
-        foot = iso_edge((fx + 3, fy), PW - 0.18, -1)
-        sweep_up(s, foot, 4, P(R, 2), dx=2, dy=1)
-        sweep_up(s, foot, 2, H(R, 2, 3), dx=2, dy=1)
+    # Two throw pillows now, not three of one cut. A big square one,
+    # turned off square and stood on its bottom corner against the back
+    # cushions, and a small round one squatting forward on the open seat
+    # beside it - a pair that differ in shape, size and where they sit,
+    # rather than three identical lozenges in a row, which read as
+    # upholstery rather than as something somebody dropped there.
+    p_up = SEAT_Y + SEAT_C - 3                  # a foot sunk in the seat
+
+    SQW, SQH = 1.02, 31
+    sq_j = inner_j + inner_len * 0.42
+    pi = i + AT + BD
+    throw_pillow(s, pi, sq_j, SQW, SQH, 'peri', p_up, 'pink')
+    # And what it drops on the seat it stands on, run forward along the
+    # grid from its foot rather than straight down the screen. Narrow,
+    # because a cushion on its corner touches down at a point.
+    fx = OX + int((pi - sq_j) * TW)
+    fy = OY + int((pi + sq_j) * TH) - SEAT_Y - SEAT_C
+    foot = iso_edge((fx + 10, fy + 4), 0.52, -1)
+    sweep_up(s, foot, 4, P(R, 2), dx=2, dy=1)
+    sweep_up(s, foot, 2, H(R, 2, 3), dx=2, dy=1)
+
+    RDW, RDH = 0.80, 22                         # the round one, out on
+    rd_j = inner_j + inner_len * 0.24           # the seat and lower
+    ri = i + AT + BD + 0.30
+    throw_pillow(s, ri, rd_j, RDW, RDH, 'peach', p_up, None, lean=1,
+                 mask=_rd_mask)
+    fx = OX + int((ri - rd_j) * TW)
+    fy = OY + int((ri + rd_j) * TH) - SEAT_Y - SEAT_C
+    foot = iso_edge((fx + 6, fy + 2), RDW - 0.28, -1)
+    sweep_up(s, foot, 3, P(R, 2), dx=2, dy=1)
+    sweep_up(s, foot, 2, H(R, 2, 3), dx=2, dy=1)
 
     arm(j + length - AT)                        # the near arm, last
 
