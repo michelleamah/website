@@ -520,19 +520,21 @@ def computer(s, i, j, up, dy=0):
     # stamp per step leaves a gap at every odd column - the checkerboard
     # you get from sweeping an iso edge by hand. Two wide exactly tiles
     # it, and the faces come out solid.
-    lip = [(ex, ey - MH + inset(n)) for n, (ex, ey) in enumerate(edge)
-           if inset(n) <= 1]
+    # EVERY column goes into the lip, the rounded corners included. Left
+    # to the columns whose corner is barely cut, the top face stopped
+    # seven columns short of the end and its swept back edge therefore
+    # stopped fourteen pixels short of the end panel's - which is the
+    # notch at the top right where the top overhung the side and the
+    # side started lower down.
+    lip = [(ex, ey - MH + inset(n)) for n, (ex, ey) in enumerate(edge)]
     sweep_up(s, lip, D, H('cream', 0, 1))        # the top, back to front
-    sweep_up(s, [p for p in lip if lip[2][0] < p[0] < lip[-3][0]], 2,
+    sweep_up(s, [p for p in lip if lip[4][0] < p[0] < lip[-5][0]], 2,
              P('cream', 0))
     ex, ey = edge[n_end]                         # the thick end, likewise
-    for t in range(D, -1, -1):
-        # The rounding belongs on the BACK corner, not the front one. Set
-        # the other way round it left the column next to the bezel three
-        # pixels short of the bezel's own bottom, and the outline could
-        # not close across the gap.
-        k = max(0, t - (D - 3))
-        s.rect(ex + 2 * t, ey - t - MH + 3 + k, 2, MH - 6 - 2 * k,
+    kb = inset(n_end)                            # the bevel carries round
+    for t in range(D, -1, -1):                   # the corner unchanged, so
+        # the end panel and the top face share one edge all the way back
+        s.rect(ex + 2 * t, ey - t - MH + kb, 2, MH - 2 * kb,
                P('cream', 2) if t else H('cream', 1, 2))
     gl_top = MH - BEZ                   # the glass, measured from the foot
     gl_bot = CHIN
@@ -1733,6 +1735,82 @@ def back_panel(s, i, j, span, h, up, role, heart=None, e=3.2):
                 s.put(x, y, H(heart, 1, 2))
 
 
+def throw_pillow(s, i, j, span, h, role, up, heart=None, lean=2, e=2.8):
+    """A throw pillow leaning on the sofa's back: thin, puffy, and on the
+    grid rather than stamped flat on the picture plane.
+
+    Two panels, not a stack of them: the front face, and one behind it
+    at 86 per cent, pushed back along the 2:1 lines. What shows of the
+    back panel is a crescent up and to the left of the front one - thick
+    through the middle of each edge, tapering away to nothing at the
+    pinched corners, which is how a pillow's side actually behaves and
+    what a box's parallel side never does. Six or seven panels on a
+    curve of scales looked right in principle and came out scalloped:
+    every pair of ellipses at different sizes crosses twice, and a
+    dozen such crossings along an edge is a fur collar.
+
+    The lean is a shear along the same lines - each row pushed back by
+    an amount that falls off toward the foot - so the top rests on the
+    backrest while the foot stays sunk in the seat. Tipping the whole
+    shape instead means dropping a row here and there, and every dropped
+    row is a white line across the face of it.
+    """
+    D = max(2, int(span * TW) // 7)             # thin: what shows of
+    #                                             the back panel is about
+    #                                             a quarter of the width
+    p = (OX + int((i - j) * TW), OY + int((i + j) * TH) - up - h)
+    edge = iso_edge(p, span, -1)
+    n_end = max(1, len(edge) - 1)
+
+    def panel(back, up2, scale, shade):
+        for n, (x, y) in enumerate(edge):
+            nx = (2.0 * n / n_end - 1) / scale
+            if abs(nx) > 1:
+                continue
+            for r in range(h):
+                ny = (2.0 * r / (h - 1.0) - 1) / scale
+                if abs(ny) > 1 or abs(nx) ** e + abs(ny) ** e > 1.0:
+                    continue
+                s.put(x - 2 * back, y + r - back - up2, shade(nx, ny))
+
+    # The lean lives in where the BACK panel sits, not in a shear of the
+    # front one. Sheared, each row has to move back a whole number of
+    # pixels, the shift lands in four steps over twenty-one rows, and
+    # every step shows as a seam running across the face of the pillow -
+    # the shading either side of it comes from slightly different points
+    # on the curve. Lifting the back panel instead tips the volume and
+    # leaves the face it is read from untouched.
+    panel(D, lean, 0.93, lambda nx, ny: H(role, 1, 2) if ny < -0.3
+          else P(role, 2))
+
+    def lit(nx, ny):
+        k = abs(nx) ** e + abs(ny) ** e
+        if k > 0.80:
+            return P(role, 2)                   # the seam round the rim
+        if k > 0.64:
+            return H(role, 1, 2)
+        d = math.sqrt((nx - 0.26) ** 2 + (ny - 0.22) ** 2)
+        return (P(role, 0) if d < 0.32 else
+                H(role, 0, 1) if d < 0.60 else
+                P(role, 1) if d < 0.86 else H(role, 1, 2))
+
+    panel(0, 0, 1.0, lit)
+    if not heart:
+        return
+    hw, hh = len(HEART[0]), len(HEART)
+    cx, cy = edge[n_end // 2]
+    r0 = h // 2 - hh // 2
+    for n, row in enumerate(HEART):
+        for m, ch in enumerate(row):
+            if ch != 'X':
+                continue
+            x = cx - hw // 2 + m
+            y = cy + r0 + n
+            s.put(x, y, P(heart, 1) if n else P(heart, 0))
+            if n > 1 and m < hw // 2 - 1:
+                s.put(x, y, H(heart, 1, 2))
+
+
 def sofa(s, i, j, length):
     """An open-framed two-seater: four splayed legs, a rail round the
     seat, a thin arm bar at each end on its own post, a back rail, and
@@ -1808,19 +1886,15 @@ def sofa(s, i, j, length):
     # its lit end, and the rounded panel over its front, which is the
     # same plane as the back cushions' own fronts and so takes the same
     # 2:1 angle. Evenly spaced, the heart in the middle.
-    PT, PW, PH = 0.26, 0.62, 22
-    # Flush with the seat, not two pixels into it. Sunk, the bottom of
-    # each box hung below the seat cushion's own top and came out as a
-    # blue line drawn along the frame rail at the far end of the sofa.
-    # The band of shadow round its foot says "pressed in" on its own.
-    p_up = SEAT_Y + SEAT_C
+    PW, PH = 0.72, 21
+    p_up = SEAT_Y + SEAT_C - 2                  # its foot in the seat
     for k, (role, heart) in enumerate((('lilac', None), ('peach', 'pink'),
                                        ('peri', None))):
         cj = inner_j + inner_len * (0.5 + (k - 1) * 0.33) - PW / 2
         pi = i + AT + BD
-        # What it presses into the back cushion behind it: the pillow's
-        # own outline, a shade larger and a step up-left, painted on the
-        # cushion's front plane before the pillow goes over it.
+        # What it presses into the back cushion behind it: its own
+        # outline, a shade larger, painted on the cushion's front plane
+        # before the pillow goes over it.
         sp = (OX + int((pi - cj + 0.02) * TW),
               OY + int((pi + cj - 0.02) * TH) - p_up - PH - 1)
         s_end = max(1, int((PW + 0.04) * TW))
@@ -1830,13 +1904,12 @@ def sofa(s, i, j, length):
                 ny = 2.0 * r / PH - 1
                 if abs(nx) ** 2.1 + abs(ny) ** 2.1 <= 1.0:
                     s.put(x, y + r, P(R, 2))
-        iso_box(s, pi, cj, PT, PW, PH, role, up=p_up)
-        back_panel(s, pi + PT, cj, PW, PH, p_up, role, heart, 2.1)
-        # And what it drops on the seat it stands on, running forward
-        # from its foot along the grid rather than straight down.
-        fx = OX + int((pi + PT - cj) * TW)
-        fy = OY + int((pi + PT + cj) * TH) - SEAT_Y - SEAT_C
-        foot = iso_edge((fx, fy), PW, -1)
+        throw_pillow(s, pi, cj, PW, PH, role, p_up, heart)
+        # And what it drops on the seat it stands on, run forward along
+        # the grid from its foot rather than straight down the screen.
+        fx = OX + int((pi - cj) * TW)
+        fy = OY + int((pi + cj) * TH) - SEAT_Y - SEAT_C
+        foot = iso_edge((fx + 3, fy), PW - 0.18, -1)
         sweep_up(s, foot, 4, P(R, 2), dx=2, dy=1)
         sweep_up(s, foot, 2, H(R, 2, 3), dx=2, dy=1)
 
@@ -1939,6 +2012,76 @@ def yarn(s, i, j):
         s.put(cx + 10 + k, cy - 2 + (k % 3), P('pink', 2))
 
 
+def pot(s, cx, cy, w, ph, role, taper=0.76, soil='wood', on=None):
+    """A plant pot as a cylinder standing on the grid, not a rectangle
+    with a lid: a mouth that is a 2:1 ellipse with a rim of real
+    thickness and a darker wall inside it, a body that narrows toward
+    the foot, a foot whose near edge is the front half of an ellipse
+    rather than a straight line, and the whole body shaded across the
+    curve in bands.
+
+    Every pot in the room used to be three s.rects and two ellipses: a
+    flat slab with an oval balanced on top. What makes a cylinder read
+    is that its bottom is curved - a straight bottom edge says the thing
+    is a box however well the top is drawn - and that the shading runs
+    across the barrel rather than down one half of it.
+
+    `on` draws a soft contact shadow in that role before the pot, for
+    pots that stand on something drawn by another call and so cannot
+    darken it.
+    """
+    ry = max(2, w // 2)                         # twice as wide as tall
+    my = cy - ph                                # the plane of the mouth
+    rb = max(2, int(round(w * taper)))          # the foot
+    ryb = max(3, rb // 2 + 2)       # the foot's curve, worth seeing
+    if on:
+        ellipse(s, cx - 1, cy - ryb + 1, rb + 3, (rb + 3) // 2 + 1,
+                P(on, 1))
+        ellipse(s, cx - 1, cy - ryb + 1, rb + 1, (rb + 1) // 2 + 1,
+                P(on, 2))
+    for dx in range(-w, w + 1):
+        nx = dx / float(w)
+        ytop = my + int(round(ry * math.sqrt(max(0.0, 1 - nx * nx))))
+        if abs(dx) <= rb:                       # down to the foot's curve
+            nb = dx / float(rb)
+            ybot = cy - ryb + int(round(ryb * math.sqrt(1 - nb * nb)))
+        else:                                   # or to where the taper
+            u = (w - abs(dx)) / float(max(1, w - rb))   # runs out
+            ybot = my + int(round(u * ph))
+        if ybot <= ytop:
+            continue
+        # Lit from the right, as every round thing in the room is. The
+        # last band is the reflected edge: a cylinder's shadow side is
+        # never its darkest point, because the room bounces light back
+        # into it, and without that step it reads as a flat cut-out.
+        c = (P(role, 1) if nx >= 0.88 else      # the lit edge rolls away
+             P(role, 0) if nx >= 0.52 else      # the highlight stripe
+             H(role, 0, 1) if nx >= 0.10 else
+             P(role, 1) if nx >= -0.30 else
+             P(role, 2) if nx >= -0.62 else
+             P(role, 3) if nx >= -0.88 else H(role, 2, 3))
+        s.rect(cx + dx, ytop, 1, ybot - ytop + 1, c)
+    ellipse(s, cx, my, w, ry, P(role, 0))               # the rim,
+    ellipse(s, cx, my - 1, w - 1, ry - 1, H(role, 0, 1))  # two px of it
+    ellipse(s, cx, my, w - 3, ry - 1, P(role, 3))       # the wall inside
+    ellipse(s, cx, my + 2, w - 5, max(1, ry - 2), P(soil, 3))
+    ellipse(s, cx + 1, my + 1, w - 7, max(1, ry - 3), H(soil, 2, 3))
+    return my
+
+
+def pot_lip(s, cx, my, w, role):
+    """The near half of a pot's rim, painted again after whatever grows
+    out of it, so the stems come out of the pot and not from behind it."""
+    ry = max(2, w // 2)
+    for dy in range(0, ry + 1):
+        half = w * math.sqrt(max(0.0, 1 - (dy / float(ry)) ** 2))
+        if half < 1:
+            continue
+        s.rect(int(round(cx - half)), my + dy, int(round(half * 2)), 1,
+               P(role, 0) if dy < 2 else
+               (H(role, 0, 1) if dy < ry - 1 else P(role, 1)))
+
+
 def pot_plant(s, i, j, big=True, up=0, bloom=False):
     """A chunky pot with leaves fanning out of it.
 
@@ -1949,17 +2092,8 @@ def pot_plant(s, i, j, big=True, up=0, bloom=False):
     """
     cx, cy = grid(i, j, up)
     w, ph = (15, 25) if big else (8, 13)
-    if not up:
-        pool(s, cx, cy, w + 4, (w + 4) // 2, 0.18)
-    s.rect(cx - w, cy - ph, w * 2, ph, P('lilac', 1))       # the body
-    s.rect(cx - w, cy - ph, w, ph, P('lilac', 2))
-    s.rect(cx + w // 2, cy - ph, w // 2, ph, H('lilac', 0, 1))
-    s.rect(cx - w, cy - 4, w * 2, 4, P('lilac', 3))
-    ry = max(3, (w + 2) // 3)
-    my = cy - ph - 2                                        # the mouth
-    ellipse(s, cx, my, w + 2, ry + 1, P('lilac', 0))        # the rim
-    ellipse(s, cx, my, w - 1, ry, P('lilac', 3))            # inner rim
-    ellipse(s, cx, my + 1, w - 3, ry - 1, P('wood', 3))     # and the soil
+    my = pot(s, cx, cy, w, ph, 'lilac', on='cream' if up else None)
+    ry = max(2, w // 2)
 
     scale = 1.0 if big else 0.45
     for dx, lean, hgt in ((-14, -2, 20), (-8, -1, 30), (-2, 0, 38),
@@ -1995,12 +2129,7 @@ def pot_plant(s, i, j, big=True, up=0, bloom=False):
 
     # The near lip, last: the stems pass behind it, so they are in the
     # pot instead of standing on the table behind it.
-    for dy in range(0, ry + 2):
-        half = (w + 2) * math.sqrt(max(0.0, 1 - (dy / float(ry + 1)) ** 2))
-        if half < 1:
-            continue
-        s.rect(int(round(cx - half)), my + dy, int(round(half * 2)), 1,
-               P('lilac', 0) if dy < 2 else P('lilac', 1))
+    pot_lip(s, cx, my, w, 'lilac')
 
 
 def mleaf(s, bx, by, L, ca, sa, lit):
@@ -2056,28 +2185,16 @@ def monstera(s, i, j):
     tallest about level with the top of the wainscoting."""
     cx, cy = grid(i, j)
     w, ph = 15, 28
-    pool(s, cx, cy, w + 5, (w + 5) // 2, 0.18)
-    s.rect(cx - w, cy - ph, w * 2, ph, P('lilac', 1))       # the pot
-    s.rect(cx - w, cy - ph, w, ph, P('lilac', 2))
-    s.rect(cx + w // 2, cy - ph, w // 2, ph, H('lilac', 0, 1))
-    s.rect(cx - w, cy - 5, w * 2, 5, P('lilac', 3))
-    ry = (w + 2) // 3
-    my = cy - ph - 2                                        # its mouth
-    ellipse(s, cx, my, w + 2, ry + 1, P('lilac', 0))
-    ellipse(s, cx, my, w - 1, ry, P('lilac', 3))
-    ellipse(s, cx, my + 1, w - 3, ry - 1, P('wood', 3))     # and the soil
+    my = pot(s, cx, cy, w, ph, 'lilac')
+    ry = max(2, w // 2)
     for dx, hgt, L, ca, sa, lit in MONSTERA:
         for k in range(hgt + 1):                    # the stalk, leaning
             u = k / float(hgt)                      # out of the soil
             s.rect(int(round(cx + dx * u * u)), my + 1 - k, 2, 1,
                    P('green', 1 + lit))
         mleaf(s, cx + dx, my + 1 - hgt, L, ca, sa, lit)
-    for dy in range(0, ry + 2):                     # the near lip last, so
-        half = (w + 2) * math.sqrt(max(0.0, 1 - (dy / float(ry + 1)) ** 2))
-        if half < 1:                                # the stalks rise from
-            continue                                # inside the pot
-        s.rect(int(round(cx - half)), my + dy, int(round(half * 2)), 1,
-               P('lilac', 0) if dy < 2 else P('lilac', 1))
+    pot_lip(s, cx, my, w, 'lilac')                  # the near lip last, so
+
 
 
 def peonies(s, i, j, up=0):
@@ -2085,24 +2202,22 @@ def peonies(s, i, j, up=0):
     bookshelf: round ruffled heads with a darker eye, a few leaves, in a
     pale lavender vase."""
     cx, cy = grid(i, j, up)
-    VW, VH = 9, 16
-    s.rect(cx - VW, cy - VH, VW * 2, VH, P('lilac', 1))     # the vase
-    s.rect(cx - VW, cy - VH, VW - 2, VH, P('lilac', 2))
-    s.rect(cx + 2, cy - VH, 4, VH, H('lilac', 0, 1))
-    s.rect(cx - VW + 2, cy - 3, VW * 2 - 4, 3, P('lilac', 3))
-    ellipse(s, cx, cy - VH + 1, VW - 1, 3, P('lilac', 0))   # its mouth
-    ellipse(s, cx, cy - VH + 1, VW - 4, 2, P('lilac', 3))
+    VW, VH = 9, 18
+    # The same cylinder as the floor pots, a size down: a vase is a pot
+    # with a narrower waist, so it takes a harder taper.
+    my = pot(s, cx, cy, VW, VH, 'lilac', taper=0.62, soil='green',
+             on='cream')
     for dx, hgt, side in ((-6, 9, -1), (5, 11, 1), (-1, 15, 1),
                           (2, 7, -1)):                      # the stems
         for k in range(hgt):
-            s.rect(cx + dx, cy - VH - k, 1, 1, P('green', 1))
+            s.rect(cx + dx, my - k, 1, 1, P('green', 1))
         for t in range(4):                                  # a leaf each
-            s.rect(cx + dx + side * (t + 1), cy - VH - hgt // 2 + t // 2,
+            s.rect(cx + dx + side * (t + 1), my - hgt // 2 + t // 2,
                    1, max(1, 3 - t // 2),
                    P('green', 0 if side > 0 else 1))
     for dx, dy, r, role in ((-7, -11, 6, 'pink'), (6, -13, 6, 'cream'),
                             (-1, -19, 7, 'pink'), (2, -9, 5, 'cream')):
-        bx, by = cx + dx, cy - VH + dy
+        bx, by = cx + dx, my + dy
         ellipse(s, bx, by, r, r - 1, P(role, 1))            # the head
         ellipse(s, bx + 1, by - 1, r - 2, r - 3, H(role, 0, 1))
         ellipse(s, bx + 2, by - 1, r - 4, max(1, r - 5), P(role, 0))
@@ -2111,6 +2226,7 @@ def peonies(s, i, j, up=0):
             s.put(int(bx + math.cos(ang) * (r - 1)),
                   int(by + math.sin(ang) * (r - 2)), P(role, 2))
         s.rect(bx - 1, by, 2, 2, P(role, 2))                # and its eye
+    pot_lip(s, cx, my, VW, 'lilac')             # the vase's near lip last
 
 
 DIGITS = {
