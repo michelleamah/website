@@ -6,3 +6,12 @@ art/_pub/
 art/_review/
 art/review.html
 art/_room/
+
+# Reference material: template screenshots, mood-board images, annotated
+# mark-ups. Keep them local - they are somebody else's pixels and have no
+# business in a public repo.
+reference/
+refs/
+*-reference.*
+*-annotated.*
+*-template.*
