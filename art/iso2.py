@@ -1421,91 +1421,115 @@ def bedside(s, i, j):
 SEAT = 24
 
 
-def sofa(s, i, j, length, blanket=True):
-    """An oat two-seater along the left wall: a base, two seat cushions,
-    a back that runs between the arms, the two arms, and three throw
-    pillows leaning on the back.
+def back_panel(s, i, j, span, h, up, role):
+    """One back cushion set into the sofa's frame: a rounded panel on the
+    back rail's front face, plump in the middle, with a seam round its
+    rim. Drawn column by column down that face - it is a flat plane
+    standing on the grid, not a box, so it takes no top and no end."""
+    p = (OX + int((i - j) * TW), OY + int((i + j) * TH) - up - h)
+    edge = iso_edge(p, span, -1)
+    n_end = max(1, len(edge) - 1)
+    for n, (x, y) in enumerate(edge):
+        nx = 2.0 * n / n_end - 1
+        for r in range(h):
+            ny = 2.0 * r / (h - 1.0) - 1
+            k = abs(nx) ** 3.2 + abs(ny) ** 3.2
+            if k > 1.0:                     # the corners, taken off
+                continue
+            if k > 0.70:
+                c = P(role, 2)              # the seam round the rim
+            elif k > 0.48:
+                c = H(role, 1, 2)
+            else:                           # lit from down-right, as every
+                d = math.sqrt((nx - 0.28) ** 2 + (ny - 0.22) ** 2)
+                c = (P(role, 0) if d < 0.26 else
+                     H(role, 0, 1) if d < 0.56 else P(role, 1))
+            s.put(x, y + r, c)
 
-    The back used to span the whole length and so stuck out past the
-    outer face of each arm. It runs between their inner edges now, which
-    is where a sofa's back is.
+
+def sofa(s, i, j, length):
+    """An open-framed two-seater: four splayed legs, a rail round the
+    seat, a thin arm bar at each end on its own post, a back rail, and
+    the cushions doing all the work - two to sit on, two to lean back
+    against, with three throw pillows in front of those. No blanket: the frame is
+    the point, and a throw over that thin arm bar hides it.
+
+    A frame, not a block. Drawn as one solid mass it is a crate; what
+    makes a sofa read is the light under it between the legs and the gap
+    between the arm bar and the seat. The frame takes the room's wood,
+    which is the bed's wood, and every cushion stays oat.
     """
-    DEPTH, BASE, BACK, ARM, BACK_T, ARM_D = 1.7, 18, 48, 21, 0.38, 0.4
-    R = 'oatw'
-    inner_j, inner_len = j + ARM_D, length - 2 * ARM_D
-    iso_box(s, i, j, DEPTH, length, BASE, R, foot=3)
-    # The back runs the WHOLE length, with the arms butted into its front
-    # face afterwards. Run between the arms' inner edges instead and each
-    # end of it stands exposed as a tall slab a few pixels up and in from
-    # the arm's outer corner - which is the overhang past the near arm.
-    # Full length, both ends land in the same plane as the arm's own outer
-    # face and neither is seen, so the two ends of the sofa match.
-    iso_box(s, i, j, BACK_T, length, BACK, R, up=BASE)
-    bp = (OX + int((i - inner_j) * TW), OY + int((i + inner_j) * TH))
-    for n, (x, y) in enumerate(iso_edge((bp[0], bp[1] - BASE - BACK),
-                                        inner_len, -1)):
-        if n % 31 == 15:                            # stitching down it
-            s.rect(x + 3, y + 7, 1, BACK - 16, P(R, 2))
+    DEPTH = 1.7
+    LEG, FRAME, SEAT_C, BACK_C = 13, 6, 10, 38
+    AT = 0.16                                   # how thick a rail is
+    W, R = 'wood', 'oatw'
+    SEAT_Y = LEG + FRAME                        # the top of the seat rail
+    ARM_Y = SEAT_Y + 20                         # the arm bar's underside
+    inner_j, inner_len = j + AT, length - 2 * AT
 
-    ci = i + BACK_T
-    cd = DEPTH - BACK_T          # flush with the arms' own front face
-    for k in range(2):                              # two seat cushions,
-        cj = inner_j + 0.04 + k * inner_len / 2.0   # with a seam and
-        cdep = inner_len / 2.0 - 0.08
-        iso_box(s, ci, cj, cd, cdep, 7, R, up=BASE)
+    for di in (0.16, DEPTH - 0.32):             # the four legs, set in
+        for dj in (0.14, length - 0.30):        # from the corners
+            iso_box(s, i + di, j + dj, 0.16, 0.16, LEG, W, foot=2)
+    iso_box(s, i, j, DEPTH, length, FRAME, W, up=LEG)      # the seat rail
+
+    # The far arm goes in BEFORE the cushions and the near one after:
+    # along j, the larger value is the nearer, so the two arms are on
+    # opposite sides of everything between them in the painter's order.
+    def arm(dj):
+        iso_box(s, i + DEPTH - 0.26, dj, 0.26, AT, ARM_Y - SEAT_Y, W,
+                up=SEAT_Y)                      # the post under its front
+        iso_box(s, i, dj, DEPTH, AT, 6, W, up=ARM_Y)       # and the bar
+    arm(j)
+
+    iso_box(s, i, j, AT, length, BACK_C + 5, W, up=SEAT_Y)  # the back rail
+    BD = 0.20
+    for k in range(2):                          # two cushions to lean on
+        cj = inner_j + 0.07 + k * inner_len / 2.0
+        cdep = inner_len / 2.0 - 0.14
+        # A shallow box first, for its top face and its lit end, then the
+        # rounded front over it: the panel alone is a flat plane, and two
+        # flat planes side by side on the rail read as one cream wash
+        # rather than as two cushions standing against it.
+        iso_box(s, i + AT, cj, BD, cdep, BACK_C, R, up=SEAT_Y)
+        back_panel(s, i + AT + BD, cj, cdep, BACK_C, SEAT_Y, R)
+
+    ci = i + AT
+    cd = DEPTH - AT - 0.12
+    for k in range(2):                          # and two to sit on
+        cj = inner_j + 0.07 + k * inner_len / 2.0
+        cdep = inner_len / 2.0 - 0.14   # a four-pixel seam between them
+        iso_box(s, ci, cj, cd, cdep, SEAT_C, R, up=SEAT_Y)
         cx = OX + int((ci - cj) * TW)
-        cy = OY + int((ci + cj) * TH) - BASE - 7
+        cy = OY + int((ci + cj) * TH) - SEAT_Y - SEAT_C
         # The puff: the same top inset three rows straight down, which on
         # a 2:1 grid is one step in along BOTH edges at once. Offset in x
         # instead and it lands off the stair and shows a hard corner.
         iso_slab(s, (cx, cy + 3), cd - 0.2, int(cdep * TW / 2) - 3,
                  H(R, 0, 1))
-    for n, (x, y) in enumerate(iso_edge((bp[0] + 2 * 6, bp[1] + 6 - BASE - 7),
-                                        inner_len, -1)):
-        s.rect(x, y, 1, 5, P(R, 2))                 # the back's shadow
+    # What the back cushions drop onto the seat, along the line where the
+    # two meet. Without it the seat's top face runs straight into the back
+    # and the four cushions read as one cream mass.
+    bx0 = OX + int((i + AT + BD - inner_j) * TW)
+    by0 = OY + int((i + AT + BD + inner_j) * TH) - SEAT_Y - SEAT_C
+    for n, (x, y) in enumerate(iso_edge((bx0, by0), inner_len, -1)):
+        s.rect(x, y, 1, 4, P(R, 2))
 
-    # The arms run from the FLOOR, not off the top of the base. Sat on
-    # the base at up=BASE they are separate blocks: the box's own foot
-    # band draws a dark edge eighteen pixels up, which at the far arm has
-    # the base's top face showing underneath it and reads as an armrest
-    # resting on the seat. One box apiece, floor to BASE + ARM, with the
-    # same plinth as the base, so each arm is continuous with it and the
-    # two ends carry the same silhouette.
-    for cj in (j, j + length - ARM_D):
-        iso_box(s, i, cj, DEPTH, ARM_D, BASE + ARM, R, foot=3)
-
-    # The three pillows, leaning on the back: each one gets a dark band
-    # on the back behind it and a pool on the seat under it, which is
-    # what makes it press into the sofa rather than hover in front of it.
+    # The three pillows, leaning on the back cushions: each gets a dark
+    # band behind it and a pool on the seat under it, which is what makes
+    # it press into the sofa rather than hover in front of it.
     for k, (role, heart) in enumerate((('lilac', None), ('peach', 'pink'),
                                        ('peri', None))):
-        # Inset further than the pillow's own width needs. In plan the
-        # three are centred either way, but the far arm's top face is
-        # higher up the screen than the near one's, so a pillow that
-        # just clears the arm in j still reads as tucked behind it.
         cj = inner_j + inner_len * (0.5 + (k - 1) * 0.30)
         bx = OX + int((ci - cj) * TW)
-        by = OY + int((ci + cj) * TH) - BASE - 7
-        for yy in range(-13, 14):                   # where it presses in:
-            for xx in range(-14, 15):               # its own shape, two
-                nx, ny = xx / 13.0, yy / 12.0       # pixels bigger and
-                if abs(nx) ** 2.8 + abs(ny) ** 2.8 <= 0.96:   # pushed to
-                    s.put(bx - 2 + xx, by - 9 + yy, P(R, 2))  # the shadow
-        pillow(s, bx, by - 11, 11, 10, role, heart)           # side
+        by = OY + int((ci + cj) * TH) - SEAT_Y - SEAT_C
+        for yy in range(-13, 14):
+            for xx in range(-14, 15):
+                nx, ny = xx / 13.0, yy / 12.0
+                if abs(nx) ** 2.8 + abs(ny) ** 2.8 <= 0.96:
+                    s.put(bx - 2 + xx, by - 9 + yy, P(R, 2))
+        pillow(s, bx, by - 11, 11, 10, role, heart)
 
-    # The blanket over the near arm, laid along it two steps in so the
-    # arm's own top still shows round it.
-    if not blanket:
-        return
-    aj = j + length - ARM_D
-    ax = OX + int((i - aj) * TW) - 4
-    ay = OY + int((i + aj) * TH) - BASE - ARM + 2
-    iso_slab(s, (ax, ay), DEPTH - 0.45, 4, P('peach', 0), P('peach', 1),
-             h=7)
-    for n, (x, y) in enumerate(iso_edge((ax, ay), DEPTH - 0.45, +1)):
-        if n % 17 in (8, 9):                        # folds across the top
-            for t in range(5):
-                s.put(x - 2 * t, y + t, H('peach', 0, 1))
+    arm(j + length - AT)                        # the near arm, last
 
 
 def floor_lamp(s, i, j):
@@ -1941,7 +1965,7 @@ def room(cat=None):
         # Off the wall and a tile in from the nightstand: a monstera
         # spreads nearly two tiles across, and against j = 0 its leaves
         # ran off the right edge of the canvas entirely.
-        (12, lambda: obj(s, monstera, 11.6, 1.45)),
+        (12, lambda: obj(s, monstera, 11.2, 0.25)),
         # The cat's bed and bowl, moved off the back wall to the near end
         # of the sofa - the end toward the front-left corner - standing on
         # the floor beside the arm with a tile between them, so neither
