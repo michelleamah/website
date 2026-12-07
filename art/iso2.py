@@ -92,6 +92,12 @@ def add_role(name, ramp):
 # top to lit side, 54 to the shadow side, against 21 and 45 for the rest.
 add_role('oatw', ('#F7EFDF', '#E6D8C2', '#C9B79E', '#A08C75'))
 
+# The chair's blush. The imported pink is the cat's bed and her bowls -
+# a saturated bubblegum that would pull the eye straight to the desk and
+# away from everything else in the room. This one is the same hue washed
+# out toward the cream walls, so the chair reads as upholstery.
+add_role('blush', ('#FBE0E4', '#F3C7CE', '#DCA4AF', '#B07E8B'))
+
 
 def ellipse(s, cx, cy, rx, ry, c):
     """A filled ellipse. Round props - a seat, a mug, a pot - are round,
@@ -585,72 +591,88 @@ def computer(s, i, j, up, dy=0):
 
 # --------------------------------------------------------------- the chair
 def chair(s, i, j, part='all'):
-    """An office chair seen from behind: a five-spoke base on wheels, one
-    post, a round seat and a rounded back.
+    """A desk chair drawn on the floor grid rather than in the picture
+    plane: it faces the monitor, straight out from the wall.
 
-    It draws in two parts because it is tucked under the desk and the
-    desk passes through it - the base, the post and the seat behind the
-    desktop, the back in front of it. The spokes are an ellipse's worth
-    of directions rather than a star drawn flat: each runs out along its
-    own 2:1 line, so the base lies on the floor instead of standing up
-    in the picture plane.
+    Everything about it used to be face-on - a round seat drawn as a
+    stack of screen ellipses and a backrest drawn as a flat rectangle
+    standing square to the viewer - so it sat at a diagonal to the desk
+    it belongs to and the three pieces on one line read as three pieces
+    on three. Now the backrest is a box along the i lines, parallel to
+    the desk's front edge and foreshortened with it; the seat is a
+    superellipse laid on the grid, flat on top with a lip round its rim;
+    and the spokes run out along their own directions in (i, j) and are
+    squashed 2:1 on the way to the screen, so the base lies down.
+
+    It draws in two parts because it tucks under the desk and the desk
+    passes through it - the base, the post and the seat behind the
+    desktop, the back in front of it.
     """
-    x, y = grid(i, j)
-    SEAT_H, POST, BACK_H = 7, 20, 34
+    SA, SB = 0.80, 0.80                 # the seat's footprint, in tiles
+    POST, SEAT_T, BACK_H = 20, 7, 28
+    R = 'blush'
+    cx = OX + int((i + SA / 2 - j - SB / 2) * TW)
+    cy = OY + int((i + SA / 2 + j + SB / 2) * TH)
     if part != 'back':
-        pool(s, x, y - 1, 20, 10, 0.2)
-        for k in range(5):                              # five spokes
+        spokes = []
+        for k in range(5):
             ang = math.pi / 2 + k * 2 * math.pi / 5
-            ex, ey = x + math.cos(ang) * 21, y - 3 + math.sin(ang) * 10.5
-            for t in range(11):
-                u = t / 10.0
-                px = int(round(x + (ex - x) * u))
-                py = int(round(y - 3 + (ey - (y - 3)) * u))
-                wdt = 5 - int(u * 2)
+            di, dj = math.cos(ang) * 0.62, math.sin(ang) * 0.62
+            spokes.append((int(round((di - dj) * TW)),
+                           int(round((di + dj) * TH))))
+        for ex, ey in sorted(spokes, key=lambda p: p[1]):
+            for t in range(12):         # the arm, tapering to the wheel
+                u = t / 11.0
+                px = int(round(cx + ex * u))
+                py = int(round(cy - 4 + ey * u))
+                wdt = 6 - int(u * 3)
                 s.rect(px - wdt // 2, py - 2, wdt, 2, H('slab', 0, 1))
                 s.rect(px - wdt // 2, py, wdt, 2, P('slab', 1))
-            ellipse(s, ex, ey + 1, 3, 3, P('slab', 1))   # the wheel
-            ellipse(s, ex, ey - 1, 3, 2, H('slab', 0, 1))
-        s.rect(x - 3, y - 7 - POST, 3, POST, H('slab', 0, 1))   # the post
-        s.rect(x, y - 7 - POST, 3, POST, P('slab', 1))
-        # The seat: a cushion with a FLAT top and the edge rounded off
-        # only in the last couple of rows. Built as a stack of ellipses
-        # that shrink all the way up it domed, and a domed seat is a
-        # mushroom; the top has to be one plane with a soft lip.
-        sy = y - 6 - POST
-        for n in range(SEAT_H):
-            back = 0 if n < SEAT_H - 2 else (SEAT_H - 1 - n) - 2
-            ellipse(s, x, sy - n, 21 + back, 10 + back // 2,
-                    P('wood', 2) if n < 2 else H('wood', 1, 2))
-        ellipse(s, x, sy - SEAT_H, 21, 10, P('wood', 1))     # the flat top
-        ellipse(s, x - 2, sy - SEAT_H - 1, 17, 8, H('wood', 0, 1))
-        ellipse(s, x - 5, sy - SEAT_H - 2, 10, 4, P('wood', 0))
+            ellipse(s, cx + ex, cy - 4 + ey + 1, 3, 3, P('slab', 2))
+            ellipse(s, cx + ex, cy - 4 + ey - 1, 3, 2, H('slab', 0, 1))
+        s.rect(cx - 4, cy - 8 - POST, 4, POST, H('slab', 0, 1))  # the post
+        s.rect(cx, cy - 8 - POST, 4, POST, P('slab', 1))
+        # The seat: a rounded diamond on the grid with a flat top, its
+        # rim dropping a lip - mid on the side that turns down-left,
+        # dark on the side that turns down-right, which is what every
+        # box in the room does and what makes it sit in the same light.
+        px = OX + int((i - j) * TW)
+        py = OY + int((i + j) * TH) - POST - SEAT_T
+        NA, NB = int(SA * TW), int(SB * TW / 2)
+        outer = _iso_super(px, py, NA, NB, 1.0)
+        foot_of = {}
+        for y, (lo, hi) in outer.items():
+            for x in range(lo, hi + 1):
+                if y > foot_of.get(x, -10 ** 9):
+                    foot_of[x] = y
+        for x, y in foot_of.items():
+            s.rect(x, y, 1, SEAT_T + 1, P(R, 1) if x < cx else P(R, 2))
+        for y, (lo, hi) in outer.items():               # the flat top
+            s.rect(lo, y, hi - lo + 1, 1, P(R, 0))
+        for y, (lo, hi) in _iso_super(px, py, NA, NB, 0.80).items():
+            s.rect(lo, y, hi - lo + 1, 1, H(R, 0, 1))   # a seam inside it
+        for y, (lo, hi) in _iso_super(px + 1, py - 1, NA, NB, 0.62).items():
+            s.rect(lo, y, hi - lo + 1, 1, P(R, 0))
     if part == 'under':
         return
-    # The back, seen from behind: a rounded rectangle about as wide as
-    # the seat, with the corners taken off rather than a tall narrow
-    # shape that tapers. It rides on a short stem so it does not merge
-    # with the seat into one acorn, and it is drawn straight up rather
-    # than tipped back, because tipping it means dropping a row here and
-    # there and every dropped row is a white line across it.
-    by = y - 6 - POST - SEAT_H - 6
-    s.rect(x - 6, by, 6, 8, H('wood', 1, 2))                 # the stem
-    s.rect(x, by, 6, 8, P('wood', 2))
-    for n in range(BACK_H):
-        t = n / float(BACK_H - 1.0)
-        half = 20 - int(round(2 * (2 * t - 1) ** 4))         # barely waisted
-        cap = max(0, 4 - n) + max(0, n - (BACK_H - 6))       # corners off
-        half -= (0, 1, 2, 4, 7)[min(4, cap)]
-        if half < 2:
-            continue
-        yy = by - n
-        s.rect(x - half, yy, half * 2, 1, H('wood', 1, 2))
-        s.rect(x - half, yy, half, 1, P('wood', 1))      # lit from the left
-        s.rect(x + half - 4, yy, 4, 1, P('wood', 2))
-        if n > BACK_H - 4:                               # its own top edge
-            s.rect(x - half, yy, half * 2, 1, P('wood', 0))
-        if 5 < n < BACK_H - 6:                           # a seam up it
-            s.rect(x - 1, yy, 2, 1, P('wood', 2))
+    # The back, parallel to the desk's front edge: a box 0.7 of a tile
+    # along i and a sixth of one through, so what we see of it is the
+    # long face turned down-left - an iso parallelogram with the top
+    # face and its lit arris above and the short end darker at the right.
+    up = POST + SEAT_T
+    BA, BJ = 0.60, SB - 0.30                            # its span and line
+    # The stems sit INSIDE the backrest's own run of j, so the only part
+    # of them that shows is the few pixels below it, and they are the
+    # backrest's own colour: in lavender, what showed was two lit top
+    # faces reading as chips of something else dropped on the seat.
+    for di in (0.22, 0.48):                             # two short stems
+        iso_box(s, i + di, j + BJ + 0.03, 0.07, 0.07, 6, R, up=up)
+    iso_box(s, i + 0.10, j + BJ, BA, 0.14, BACK_H, R, up=up + 6)
+    bx = OX + int((i + 0.10 - j - BJ - 0.14) * TW)
+    by = OY + int((i + 0.10 + j + BJ + 0.14) * TH) - up - 6 - BACK_H
+    for n, (x, y) in enumerate(iso_edge((bx, by), BA, +1)):
+        if 5 < n < int(BA * TW) - 5 and n % 2 == 0:     # a seam down it
+            s.rect(x, y + 7, 1, BACK_H - 14, H(R, 1, 2))
 
 
 # ------------------------------------------------------- things on the desk
@@ -2178,8 +2200,13 @@ def room(cat=None):
         # The seat goes in BEFORE the desk and the back after it, so the
         # desktop laps over the front of the seat and the chair reads as
         # tucked under rather than parked in front of the desk.
-        (3.9, lambda: obj(s, chair, 2.0, 1.8, 'under')),
-        (4.6, lambda: obj(s, chair, 2.0, 1.8, 'back')),
+        # i = 1.6 puts the seat's own centre on 2.0, the line the monitor
+        # and the keyboard are on; j = 1.75 runs it from 1.75 to 2.55,
+        # so the desk's front edge at 2.4 crosses the front of the seat.
+        (3.9, lambda: (contact(s, 1.6, 1.75, 0.9, 0.9, 0.2),
+                       cast(s, 1.6, 1.75, 1.0, 1.0, 0.10, 0.3),
+                       obj(s, chair, 1.6, 1.75, 'under'))),
+        (4.6, lambda: obj(s, chair, 1.6, 1.75, 'back')),
         (6, lambda: (contact(s, 6.7, 0, 3, 3.1), cast(s, 6.7, 0, 3.2, 3.3),
                      obj(s, bed, 6.7, 0, 3))),
         (5.2, lambda: (glow(s, *wall(5.9, -1, 118),
@@ -2226,14 +2253,15 @@ def desk_corner(s, phase=0):
     coordinates. Step 1's whole test: if this reads at 1x, the rest of
     the room can be drawn the same way."""
     contact(s, 1.1, 0, 4.1, 2.4)
-    obj(s, chair, 2.0, 1.8, 'under')
+    contact(s, 1.6, 1.75, 0.9, 0.9, 0.2)
+    obj(s, chair, 1.6, 1.75, 'under')
     obj(s, desk, 1.1, 0, 4.1, 2.4)
     obj(s, keyboard, 2.0, 0.8, DESK_H, dy=2)
     desk_shadow(s, 2.0, -0.15, DESK_H, 18, 8, dy=-6)
     obj(s, computer, 2.0, -0.15, DESK_H, dy=-6)
     obj(s, mug, 3.9, 0.1, DESK_H, dy=2)
     obj(s, mousepad, 3.2, 0.8, DESK_H, dy=2)
-    obj(s, chair, 2.0, 1.8, 'back')
+    obj(s, chair, 1.6, 1.75, 'back')
     obj(s, steam, 3.9, 0.1, DESK_H, phase, dy=2)
 
 
