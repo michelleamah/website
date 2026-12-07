@@ -270,8 +270,14 @@ def iso_box(s, i, j, a, b, h, role, lid=None, up=0, foot=0):
     # thing, and spent on a box's two faces they close the gap between
     # them to about a tenth of what the top-to-side gap is, which the
     # grey check shows at once as a slab with no form.
-    face(s, r_edge, h, P(role, 2))
-    face(s, l_edge, h, P(role, 1))
+    # A pixel of lighter colour along the arris where each face meets
+    # the top. Every edge in the room that turns up toward the light
+    # catches one, and without them a box's top and its sides run
+    # together into one shape at a glance - which is exactly what the
+    # squint test shows.
+    lit = h > foot + 1
+    face(s, r_edge, h, P(role, 2), H(role, 1, 2) if lit else None)
+    face(s, l_edge, h, P(role, 1), H(role, 0, 1) if lit else None)
     if foot:
         for edge in (r_edge, l_edge):
             seen = {}
@@ -320,6 +326,94 @@ def shade(c, strength):
     if key not in _SHADE:
         _SHADE[key] = derived(mix(PALETTE[c], DEEP, strength))
     return _SHADE[key]
+
+
+def dim(s, x, y, strength, once=None):
+    """Darken one pixel a step toward the deep plum, never twice."""
+    if strength <= 0:
+        return
+    c = s.at(x, y)
+    if c is None:
+        return
+    if once is not None:
+        if (x, y) in once:
+            return
+        once.add((x, y))
+    s.put(x, y, shade(c, strength))
+
+
+def lift(s, x, y, role, step=0):
+    """A one-pixel highlight along an edge that faces the light."""
+    if s.at(x, y) is not None:
+        s.put(x, y, P(role, step))
+
+
+def depth_bands(s):
+    """A stepped gradient over the two big surfaces: the floor and the
+    walls go a little darker as they run back toward the corner where
+    the two walls meet, in two flat steps rather than a blur.
+
+    Without it the floor is one even field from the back corner to the
+    front point, and a field that even reads as a flat shape no matter
+    what is standing on it. The steps have to be small and several: two
+    big ones put a visible edge across the middle of the floor, and an
+    edge across the floor reads as a stain on the boards rather than as
+    distance.
+    """
+    once = set()
+    for i in range(FLOOR_N):
+        for j in range(FLOOR_N):
+            d = i + j                       # five small steps, not two:
+            k = max(0.0, 0.095 - 0.019 * (d // 3))
+            if not k:
+                continue
+            p = (OX + (i - j) * TW, OY + (i + j) * TH)
+            tiles(p, 1, 1,
+                  lambda x, y, _i, _j, k=k: dim(s, x, y, k, once))
+    for d in (+1, -1):
+        for n, (x, y) in enumerate(iso_edge((OX, OY), FLOOR_N, d)):
+            t = n / float(FLOOR_N * TW)
+            k = max(0.0, 0.125 - 0.025 * int(t * 10))
+            for yy in range(y - WALL_H - 6, y):
+                dim(s, x, yy, k, once)
+
+
+def seam_ao(s):
+    """The dark line where the floor meets a wall, and the deeper one
+    down the corner where the two walls meet. Light cannot get into a
+    join, so every join in the room is a step darker than either of the
+    surfaces that make it - it is the cheapest thing in the whole pass
+    and the one that does most to stop the room reading as flat."""
+    once = set()
+    for d in (+1, -1):
+        for x, y in iso_edge((OX, OY), FLOOR_N, d):
+            for t in range(8):
+                dim(s, x, y + t, 0.24 - t * 0.028, once)
+    for n in range(9):
+        k = 0.20 - n * 0.022
+        for yy in range(OY - WALL_H - 6, OY):
+            dim(s, OX - 1 - n, yy, k, once)
+            dim(s, OX + 2 + n, yy, k, once)
+
+
+def wall_ao(s, d, side, span, up, h, strength=0.15):
+    """What a tall thing standing against a wall throws on to it: a band
+    up the wall behind it, darkest at its back and falling off above."""
+    once = set()
+    for x, y in iso_edge(wall(d, side, 0), span, side):
+        for t in range(h):
+            dim(s, x, y - up - t, strength * (1.0 - t / float(max(1, h))),
+                once)
+
+
+def cast(s, i, j, a, b, strength=0.10, reach=0.5):
+    """The shadow a piece of furniture throws forward on to the floor.
+
+    The room's light comes from the two windows, which are high on the
+    back walls, so every shadow falls toward the viewer - the one
+    direction in an isometric room where a shadow is not hidden behind
+    the thing casting it."""
+    contact(s, i + reach, j + reach, a, b, strength)
 
 
 def contact(s, i, j, a, b, strength=0.17):
@@ -444,35 +538,30 @@ def computer(s, i, j, up, dy=0):
         if not BEZ - 1 < n < n_end - (BEZ - 1):
             continue
         u = (n - BEZ) / float(n_end - 2 * BEZ)   # across the screen, 0..1
-        s.rect(ex, ey - gl_top, 1, gl_top - gl_bot, P('peri', 0))  # paper
-        s.rect(ex, ey - gl_top + 7, 1, gl_top - gl_bot - 7,
-               H('peri', 0, 1))                  # a two-band wallpaper
-        s.rect(ex, ey - gl_top, 1, 3, P('cream', 0))        # the menu bar
-        s.rect(ex, ey - gl_top + 3, 1, 1, H('peri', 1, 2))
-        if 0.04 < u < 0.10 or 0.14 < u < 0.20:              # two menu words
-            s.rect(ex, ey - gl_top + 1, 1, 1, P('lilac', 2))
-        if u > 0.88:                                        # a clock at the
-            s.rect(ex, ey - gl_top + 1, 1, 1, P('lilac', 2))  # right end
-        if 0.06 < u < 0.20:                      # three folders down the
-            for f in range(3):                   # left of the wallpaper
-                fy = ey - gl_top + 8 + f * 9
-                s.rect(ex, fy, 1, 5, P('butter', 1))
-                s.rect(ex, fy, 1, 1, P('butter', 0))
-                s.rect(ex, fy + 6, 1, 1, H('peri', 1, 2))   # its label
-        if 0.34 < u < 0.86:                      # one small open window
-            wy = ey - gl_top + 11
-            hgt = gl_top - gl_bot - 11 - 5
-            s.rect(ex, wy, 1, hgt, P('cream', 0))
-            s.rect(ex, wy, 1, 3, H('lilac', 0, 1))          # its title bar
-            s.rect(ex, wy + hgt, 1, 1, P('lilac', 2))       # and its shadow
-            if 0.36 < u < 0.40:                             # a close dot
-                s.rect(ex, wy + 1, 1, 1, P('pink', 1))
-            if 0.42 < u < 0.82:                             # lines of text
-                for k2 in range(3):
-                    s.rect(ex, wy + 6 + k2 * 5, 1, 2, H('peri', 0, 1))
-    for n in range(BEZ + 1, BEZ + 13):           # the glare, down a corner
+        g = ey - gl_top                          # the top of the glass
+        s.rect(ex, g, 1, gl_top - gl_bot, P('cream', 0))    # the page
+        s.rect(ex, g, 1, 6, H('peri', 0, 1))                # its tab strip
+        s.rect(ex, g + 6, 1, 1, P('peri', 2))
+        for k2, (du, role) in enumerate(((0.04, 'pink'), (0.09, 'peach'),
+                                         (0.14, 'green'))):
+            if du < u < du + 0.035:                         # three dots
+                s.rect(ex, g + 2, 1, 2, P(role, 0))
+        if 0.06 < u < 0.46:                      # a big picture block down
+            s.rect(ex, g + 9, 1, 17, H('peri', 0, 1))       # the left half
+            s.rect(ex, g + 9, 1, 2, P('peri', 0))
+        if 0.52 < u < 0.94:                      # and lines of writing
+            for k2, hgt in enumerate((2, 2, 2, 2)):         # down the right
+                s.rect(ex, g + 10 + k2 * 6, 1, hgt,
+                       P('pink', 1) if k2 else P('lilac', 2))
+        if 0.86 < u < 0.95:                      # a note pinned top right
+            s.rect(ex, g + 9, 1, 6, P('butter', 1))
+            s.rect(ex, g + 9, 1, 1, P('butter', 0))
+        if 0.80 < u < 0.90:                      # and a chip at the foot
+            s.rect(ex, g + 29, 1, 4, P('green', 1))
+            s.rect(ex, g + 29, 1, 1, P('green', 0))
+    for n in range(BEZ + 1, BEZ + 8):            # a short glare, top corner
         ex, ey = edge[n]
-        s.rect(ex, ey - gl_top + 1 + (n - BEZ) // 2, 1, 4, P('screen', 0))
+        s.rect(ex, ey - gl_top + 1 + (n - BEZ) // 2, 1, 3, P('screen', 0))
     ex, ey = edge[n_end // 2]                    # a webcam in the top bezel
     s.rect(ex, ey - MH + 1, 1, 2, P('slab', 1))
     ex, ey = edge[n_end // 2]                    # and a power light below
@@ -877,10 +966,19 @@ def rug(s, i, j, a, b):
     bottom = {}
     for x, y in cells:
         bottom[x] = max(y, bottom.get(x, y))
+    # The pile has a thickness. Two pixels of darker edge along the two
+    # front sides, and the shadow it drops on the boards under them, is
+    # the difference between a rug and a pattern painted on the floor.
+    for x, y in sorted(bottom.items()):
+        if s.at(x, y + 1) is None:
+            continue
+        s.rect(x, y + 1, 1, 2, P('lilac', 2))
+        dim(s, x, y + 3, 0.16)
+        dim(s, x, y + 4, 0.09)
     for x, y in bottom.items():
         if x % 5 or s.at(x, y + 1) is None:
             continue
-        s.rect(x, y + 1, 1, 3 + (x // 5) % 2, P('greige', 2))
+        s.rect(x, y + 3, 1, 3 + (x // 5) % 2, P('greige', 2))
 
 
 # ---------------------------------------------------------- things on walls
@@ -930,10 +1028,36 @@ def window(s, p, side, span, h=90):
                     s.put(cx + ox + dx, gt + oy + dy, P('trim', 0))
                 elif dx * dx + (dy * 3) ** 2 <= r * r + 40:
                     s.put(cx + ox + dx, gt + oy + dy, P('trim', 1))
+    # The glass is set INTO the wall, so the wall's own thickness shows
+    # as a reveal round it: a lit strip down the jamb the light reaches
+    # and a shadowed one under the head, which is what tells you the
+    # opening is a hole and not a picture hung flat.
+    wrole = 'wall_r' if side > 0 else 'wall_l'
+    for n, (x, y) in enumerate(edge):
+        s.rect(x, y - h, 1, 3, P(wrole, 2))             # under the head
+        s.rect(x, y - h + 3, 1, 2, H(wrole, 1, 2))
+        if n < 4:                                       # and down one jamb
+            s.rect(x, y - h, 1, h, P(wrole, 2) if n < 2 else H(wrole, 1, 2))
+        elif n > len(edge) - 5:
+            s.rect(x, y - h, 1, h, P(wrole, 0))
     for x, y in edge:                           # the sill and the head
         s.rect(x, y, 1, 6, P('cream', 1))
         s.rect(x, y + 6, 1, 2, P('cream', 2))
         s.rect(x, y - h - 6, 1, 6, P('cream', 0))
+    # The sill stands proud of the wall - four pixels of board swept
+    # forward into the room, its front edge lit and a shadow on the wall
+    # underneath it. A sill flush with the wall is a painted line.
+    PR = 4
+    sweep_up(s, [(x, y) for x, y in edge], PR, P('cream', 0),
+             dx=-side * 2, dy=1)
+    front = iso_edge((edge[0][0] - side * 2 * PR, edge[0][1] + PR),
+                     span, side)
+    for x, y in front:
+        s.put(x, y, H('cream', 0, 1))                   # the lit arris
+        s.rect(x, y + 1, 1, 3, P('cream', 2))           # the board's edge
+        s.rect(x, y + 4, 1, 2, P('cream', 3))           # its underside
+        s.rect(x, y + 6, 1, 4, P(wrole, 2))             # and its shadow
+        s.rect(x, y + 10, 1, 2, H(wrole, 1, 2))
     for k in (0, len(edge) // 2, len(edge) - 1):     # jambs and centre bar
         x, y = edge[k]
         s.rect(x - (2 if k else 0), y - h, 4, h, P('cream', 1))
@@ -1405,15 +1529,21 @@ def bed(s, i, j, length):
         pj = j + 0.16
         px = OX + int((pi - pj) * TW)
         py = OY + int((pi + pj) * TH) - 28
-        # Its shadow is its own shape, not a rectangle: a full slab under
-        # a pillow with its corners taken off reads as a grey plate with
-        # something small sitting on it.
-        # Two and a half steps up-left along the grid - the light is
-        # down-right - and on the mattress, not nine pixels up inside the
-        # pillow's own body, where it spread out past it as a grey halo.
-        for y, (lo, hi) in _iso_super(px - 5, py - 3, int(PA * TW),
-                                      int(PB * TW / 2), 1.0).items():
-            s.rect(lo, y, hi - lo + 1, 1, P('cream', 2))
+        # Its shadow is its own shape, not a rectangle, and it darkens
+        # the mattress rather than painting a flat colour on to it - a
+        # solid plate of cream laid under a cream pillow reads as a tray
+        # the pillow is sitting in. Two rings, the outer one half as
+        # deep, and both a step or two toward the viewer, which is where
+        # light from windows high on the back walls puts them.
+        for k2, (ox, oy, grow, deep) in enumerate(((-3, 3, 2, 0.17),
+                                                   (-5, 5, 4, 0.09))):
+            once = set()
+            for y, (lo, hi) in _iso_super(px + ox, py + oy,
+                                          int(PA * TW) + grow,
+                                          int(PB * TW / 2) + grow // 2,
+                                          1.0).items():
+                for x in range(lo, hi + 1):
+                    dim(s, x, y, deep, once)
         bed_pillow(s, pi, pj, PA, PB, 11, 'cream', up=28)
 
     tj = j + DEEP_ - 0.78                           # the throw, folded
@@ -1984,8 +2114,16 @@ def room(cat=None):
     s = Surface(CANVAS_W, CANVAS_H)
     _SHADOWED.clear()
     shell(s)
+    # The depth pass, in the order light actually works: first the two
+    # big surfaces step back toward the corner, then every join between
+    # them goes dark, then the windows throw their light back over it.
+    depth_bands(s)
+    seam_ao(s)
     beam(s, 2, 4, +1, 6)                        # the two windows, on the
     beam(s, 7, 4, -1, 6)                        # floor
+    wall_ao(s, 0, -1, 2.9, 0, 164, 0.17)        # behind the bookshelf
+    wall_ao(s, 0.1, +1, 1.0, 0, 70, 0.12)       # and behind the lamp
+    wall_ao(s, 10.9, +1, 1.4, 0, 96, 0.13)      # and behind the monstera
     rug(s, 4, 4, 5, 5)
 
     obj(s, window, wall(2, +1, SILL), +1, 3, GLASS)
@@ -2013,13 +2151,16 @@ def room(cat=None):
 
     cat = cat or miso()
     items = [
-        (3, lambda: (obj(s, bookshelf, 0, 1, 2.8),
+        (3, lambda: (contact(s, 0, 1, 1, 2.8),
+                     cast(s, 0, 1, 1.3, 3.0),
+                     obj(s, bookshelf, 0, 1, 2.8),
                      obj(s, peonies, 0, 1.1, 154))),
         # Shorter along the wall and deeper into the room: it ends just
         # past the mug now instead of running on to the bed, and the top
         # is nearly square, so the keyboard, mouse and mug sit on it with
         # room round them and the chair tucks under the front edge.
         (4, lambda: (contact(s, 1.1, 0, 4.1, 2.4),
+                     cast(s, 1.1, 0, 4.3, 2.6),
                      obj(s, desk, 1.1, 0, 4.1, 2.4),
                      glow(s, *grid(3, 1, 44), bands=((34, 0.12),
                                                      (20, 0.26))),
@@ -2039,24 +2180,33 @@ def room(cat=None):
         # tucked under rather than parked in front of the desk.
         (3.9, lambda: obj(s, chair, 2.0, 1.8, 'under')),
         (4.6, lambda: obj(s, chair, 2.0, 1.8, 'back')),
-        (6, lambda: (contact(s, 6.7, 0, 3, 3.1), obj(s, bed, 6.7, 0, 3))),
+        (6, lambda: (contact(s, 6.7, 0, 3, 3.1), cast(s, 6.7, 0, 3.2, 3.3),
+                     obj(s, bed, 6.7, 0, 3))),
         (5.2, lambda: (glow(s, *wall(5.9, -1, 118),
                             bands=((70, 0.14), (42, 0.26))),
+                       contact(s, -0.2, 4.9, 0.9, 0.9, 0.2),
+                       cast(s, -0.2, 4.9, 1.0, 1.0, 0.11, 0.35),
                        obj(s, floor_lamp, 0.25, 5.3),
                        glow(s, *grid(0.25, 5.3), bands=((58, 0.12),
                                                         (34, 0.26))))),
-        (9, lambda: (contact(s, 9.8, 0, 1, 1), obj(s, bedside, 9.8, 0),
+        (9, lambda: (contact(s, 9.8, 0, 1, 1), cast(s, 9.8, 0, 1.2, 1.2),
+                     obj(s, bedside, 9.8, 0),
                      obj(s, clock, 9.85, 0.08, 46))),
-        (11, lambda: (contact(s, 0, 7, 2, 3), obj(s, sofa, 0, 7, 3))),
+        (11, lambda: (contact(s, 0, 7, 2, 3), cast(s, 0, 7, 2.2, 3.2),
+                      obj(s, sofa, 0, 7, 3))),
         # Off the wall and a tile in from the nightstand: a monstera
         # spreads nearly two tiles across, and against j = 0 its leaves
         # ran off the right edge of the canvas entirely.
-        (12, lambda: obj(s, monstera, 11.2, 0.25)),
+        (12, lambda: (contact(s, 10.9, 0, 0.9, 0.9, 0.2),
+                      cast(s, 10.9, 0, 1.0, 1.0, 0.11, 0.35),
+                      obj(s, monstera, 11.2, 0.25))),
         # The cat's bed and bowl, moved off the back wall to the near end
         # of the sofa - the end toward the front-left corner - standing on
         # the floor beside the arm with a tile between them, so neither
         # runs into the sofa or into the other.
-        (12.5, lambda: obj(s, cat_bed, 0.1, 10.3)),
+        (12.5, lambda: (contact(s, -0.4, 9.8, 1.1, 1.1, 0.19),
+                        cast(s, -0.4, 9.8, 1.2, 1.2, 0.10, 0.35),
+                        obj(s, cat_bed, 0.1, 10.3))),
         (13, lambda: obj(s, bowl, 1.75, 10.6)),
         (13.5, lambda: obj(s, yarn, 6, 7)),
         (14, lambda: (foot_shadow(s, CAT_AT[0], CAT_AT[1], 14, 6, 0.26),
