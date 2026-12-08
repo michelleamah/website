@@ -462,6 +462,14 @@ def pool(s, cx, cy, rx, ry, strength=0.2):
 # downstream ever types a pixel coordinate.
 _CAPTURE = None
 
+# Tags listed here are drawn as usual and then NOT laid down. Rendering
+# the room with every tag hidden gives the backdrop: the walls, the
+# floor, the rug, the shadows and the light, with nothing standing on
+# them. The page rebuilds any patch of the room from that backdrop plus
+# the sprites, which is what lets an object hop without leaving a hole
+# where it was.
+_HIDE = frozenset()
+
 
 def obj(s, fn, *a, **kw):
     """Draw one object alone, outline it in its own colours, lay it down."""
@@ -469,7 +477,8 @@ def obj(s, fn, *a, **kw):
     tmp = Surface(s.w, s.h)
     fn(tmp, *a, **kw)
     outline_by_material(tmp)
-    s.blit(tmp, 0, 0)
+    if not (tag and tag in _HIDE):
+        s.blit(tmp, 0, 0)
     if _CAPTURE is not None and tag:
         _CAPTURE.setdefault(tag, []).append(tmp)
 
@@ -2497,8 +2506,13 @@ def room(cat=None, state=None):
         (13.5, lambda: obj(s, yarn, 6, 7, tag='yarn')),
         (14, lambda: (foot_shadow(s, CAT_AT[0], CAT_AT[1], 14, 6, 0.26),
                       foot_shadow(s, CAT_AT[0], CAT_AT[1], 22, 10, 0.12),
-                      s.blit(cat, grid(*CAT_AT)[0] - cat.w // 2,
-                             grid(*CAT_AT)[1] - cat.h + 1))),
+                      # Through obj() like everything else, so she is
+                      # captured, hideable and clickable on the same
+                      # terms. She is already drawn and outlined, so the
+                      # function it calls only has to put her down.
+                      obj(s, lambda t: t.blit(
+                          cat, grid(*CAT_AT)[0] - cat.w // 2,
+                          grid(*CAT_AT)[1] - cat.h + 1), tag='cat'))),
     ]
     for _, fn in sorted(items, key=lambda t: t[0]):
         fn()

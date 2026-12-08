@@ -21,9 +21,31 @@ So the loop is: edit `iso2.py`, re-run this, reload the page.
 Output
 ------
     room.png              the room as it loads
+    backdrop.png          the room with nothing standing in it
+    sprite/<id>.png       one object's own pixels, cropped
     layers/<name>.png     what changes when a switch is thrown
     outline/<id>.png      the 1px hover outline, cropped to the object
+    heart-<colour>.png    the little heart a click pops
     regions.json          ids, labels, boxes, hit masks, layer offsets
+
+The backdrop and the sprites are what let a clicked object hop. The room
+is one flat picture, so an object cannot be lifted out of it - but given
+a backdrop and each object's own pixels, the page can rebuild any patch
+of the room from scratch: lay down the backdrop, put back the objects
+that were behind this one, animate this one, put back the ones in front.
+No hole, and nothing hand-positioned.
+
+The backdrop is not simply the room with everything hidden. Shadows,
+light beams and lamp glow darken or tint pixels that are already there,
+so hiding the desk sends the desk's own shadow onto the floor instead
+and the whole patch comes back subtly wrong. Instead the backdrop is the
+real room everywhere, with only the objects' own pixels replaced by what
+the hidden render put there. For the same reason a sprite is cut out of
+the finished room rather than taken from the surface the object was
+drawn on: the surface has the mug before the desk lamp's glow reached
+it. Between them the rebuilt patch is pixel for pixel identical to the
+room while nothing is moving; the approximation only ever shows through
+the few pixels a hop actually vacates, for a third of a second.
 """
 
 import json
@@ -74,7 +96,23 @@ MEANING = {
     'fairy':      ('Fairy lights', 'click to change colour', None),
     'window_r':   ('Window', None, None),
     'window_l':   ('Window', None, None),
+    'cat':        ('Cream', 'she is unimpressed', None),
 }
+
+# An object big enough that jumping would look silly gets a squish
+# instead. The number is an area in pixels and it is the only judgement
+# in this file: everything else is measured. It sits well clear of both
+# groups - the largest hopper is the chair at about 7,500 and the
+# smallest squisher is the sofa at about 20,000 - so redrawing something
+# a little bigger or smaller will not flip it by accident.
+BIG = 15000
+
+# How much room to leave round an object while it is moving: the hop
+# needs headroom above, the squash a pixel either side.
+PAD_T, PAD_X, PAD_B = 10, 3, 3
+
+# The heart a click pops, in the two palette colours the brief asks for.
+HEARTS = (('pink', 'pink'), ('lilac', 'lilac'))
 
 # Each switch: the state that makes the layer, and the state the base
 # was rendered in. The page turns a layer on when the switch leaves its
@@ -164,7 +202,7 @@ def diff(base, other):
 
 # ----------------------------------------------------------------- build
 def build():
-    for sub in ('', 'layers', 'outline'):
+    for sub in ('', 'layers', 'outline', 'sprite'):
         d = os.path.join(OUT, sub)
         if not os.path.isdir(d):
             os.makedirs(d)
@@ -177,17 +215,58 @@ def build():
     R._CAPTURE = None
     write_png(os.path.join(OUT, 'room.png'), base)
 
-    objects = []
-    for tag, surfaces in sorted(captured.items()):
+    masks = {}
+    for tag, surfaces in captured.items():      # draw order, not sorted
         pts = merge(surfaces)
-        if not pts:
-            continue
+        if pts:
+            masks[tag] = pts
+
+    # The room again with every object hidden - used only to fill the
+    # holes the objects leave, never for the rest of the picture.
+    R._HIDE = frozenset(captured)
+    hidden = R.room(cat=cat)
+    R._HIDE = frozenset()
+
+    # Who owns each pixel: the last object to have drawn on it, which is
+    # the one the finished room is showing there.
+    owner = {}
+    for tag in masks:                       # masks is in draw order
+        for p in masks[tag]:
+            owner[p] = tag
+
+    backdrop = Surface(base.w, base.h)
+    backdrop.px = list(base.px)
+    for pts in masks.values():
+        for x, y in pts:
+            backdrop.put(x, y, hidden.at(x, y))
+    write_png(os.path.join(OUT, 'backdrop.png'), backdrop)
+
+    objects = []
+    for tag in sorted(masks):
+        surfaces, pts = captured[tag], masks[tag]
         x0, y0, w, h = bbox(pts)
         ring = outline(pts)
         card = Surface(w + 2, h + 2)
         for x, y in ring:
             card.put(x - x0 + 1, y - y0 + 1, GLOW)
         write_png(os.path.join(OUT, 'outline', tag + '.png'), card)
+
+        # The object on its own. Where the finished room is still
+        # showing this object, the sprite takes the room's own pixel, so
+        # putting it back is exact. Where something was painted over it
+        # later, there is no such pixel to take and it falls back to
+        # what obj() drew - those parts are hidden anyway, bar a sliver
+        # while the thing is mid-hop.
+        sheet = Surface(w, h)
+        for one in surfaces:
+            for y in range(h):
+                for x in range(w):
+                    if one.at(x0 + x, y0 + y) is not None:
+                        p = (x0 + x, y0 + y)
+                        sheet.put(x, y, base.at(*p) if owner[p] == tag
+                                  else one.at(*p))
+        write_png(os.path.join(OUT, 'sprite', tag + '.png'), sheet)
+
         label, hint, action = MEANING.get(tag, (None, None, None))
         objects.append({
             'id': tag,
@@ -195,6 +274,8 @@ def build():
             'hint': hint,
             'action': action,
             'x': x0, 'y': y0, 'w': w, 'h': h,
+            'motion': 'squish' if w * h > BIG else 'hop',
+            'sprite': 'sprite/%s.png' % tag,
             'outline': {'src': 'outline/%s.png' % tag,
                         'x': x0 - 1, 'y': y0 - 1},
             'rle': rle(pts, x0, y0, w, h),
@@ -206,6 +287,40 @@ def build():
     # Python 3.7+, so take it from there rather than sorting by depth.
     order = list(captured.keys())
     objects.sort(key=lambda o: order.index(o['id']))
+
+    # Who overlaps whom, in draw order. While one object is moving the
+    # page redraws its whole neighbourhood, so it needs to know which
+    # objects share that patch of room and which side of this one they
+    # were painted on.
+    for n, o in enumerate(objects):
+        box = (o['x'] - PAD_X, o['y'] - PAD_T,
+               o['x'] + o['w'] + PAD_X, o['y'] + o['h'] + PAD_B)
+        back, front = [], []
+        for m, other in enumerate(objects):
+            if m == n:
+                continue
+            if (other['x'] > box[2] or other['x'] + other['w'] < box[0]
+                    or other['y'] > box[3]
+                    or other['y'] + other['h'] < box[1]):
+                continue
+            (back if m < n else front).append(other['id'])
+        o['behind'], o['front'] = back, front
+
+    # The heart, straight off the art's own 7x6 grid and in the room's
+    # own colours, so the thing that pops on a click belongs to the same
+    # picture as the thing that was clicked.
+    grid = R.SMALL_HEART
+    hearts = {}
+    for name, role in HEARTS:
+        hw, hh = len(grid[0]), len(grid)
+        card = Surface(hw, hh)
+        for y, row in enumerate(grid):
+            for x, ch in enumerate(row):
+                if ch == 'X':
+                    card.put(x, y, R.P(role, 0 if y < 2 else 1))
+        R.outline_by_material(card)
+        write_png(os.path.join(OUT, 'heart-%s.png' % name), card)
+        hearts[name] = {'src': 'heart-%s.png' % name, 'w': hw, 'h': hh}
 
     layers = {}
     for name, state in LAYERS:
@@ -221,6 +336,9 @@ def build():
     data = {
         'canvas': {'w': base.w, 'h': base.h},
         'base': 'room.png',
+        'backdrop': 'backdrop.png',
+        'pad': {'t': PAD_T, 'x': PAD_X, 'b': PAD_B},
+        'hearts': hearts,
         'state': dict(R.STATE),
         'layers': layers,
         'objects': objects,
@@ -243,5 +361,6 @@ if __name__ == '__main__':
     print('%s  %dx%d' % (OUT, d['canvas']['w'], d['canvas']['h']))
     print('%d objects, %d layers' % (len(d['objects']), len(d['layers'])))
     for o in d['objects']:
-        print('  %-12s %4d,%-4d %3dx%-3d  %s'
-              % (o['id'], o['x'], o['y'], o['w'], o['h'], o['label']))
+        print('  %-12s %4d,%-4d %3dx%-3d  %-7s %s'
+              % (o['id'], o['x'], o['y'], o['w'], o['h'],
+                 o['motion'], o['label']))

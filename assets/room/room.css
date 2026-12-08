@@ -258,6 +258,75 @@ body {
   color: var(--ink);
 }
 
+/* ------------------------------------------------- the click reaction */
+
+/* While an object is reacting, the page rebuilds that patch of the room
+   in here: the backdrop, the objects that were behind this one, this one
+   (moving), then the ones in front. The box is opaque over the patch, so
+   it covers the resting object underneath and the base picture never has
+   to change. Everything in it is placed from regions.json. */
+.fx {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.stage img.fx-px {
+  position: absolute;
+  display: block;
+}
+
+.fx-me { transform-origin: 50% 100%; }
+
+/* Six frames up, three to land. `steps(1, end)` makes every segment
+   hold its value and jump at the end, so the thing moves in whole
+   pixels the way a sprite does instead of sliding between them. The
+   squash is exactly one pixel shorter and two wider: --sqx and --sqy are
+   set per object from its own measured size. */
+@keyframes hop {
+  0%   { transform: translateY(0); }
+  14%  { transform: translateY(calc(-3px * var(--s))); }
+  28%  { transform: translateY(calc(-5px * var(--s))); }
+  42%  { transform: translateY(calc(-6px * var(--s))); }
+  56%  { transform: translateY(calc(-4px * var(--s))); }
+  70%  { transform: translateY(calc(-1px * var(--s))); }
+  82%  { transform: scale(var(--sqx), var(--sqy)); }
+  92%  { transform: translateY(calc(-1px * var(--s))); }
+  100% { transform: translateY(0); }
+}
+
+/* The big things - a bed, a bookshelf, the curtains - squish and rock
+   instead. A jumping bed looks like a mistake. */
+@keyframes squish {
+  0%   { transform: translateX(0); }
+  18%  { transform: scale(var(--sqx), var(--sqy)); }
+  38%  { transform: translateX(calc(-1px * var(--s))); }
+  58%  { transform: scale(var(--sqx), var(--sqy)); }
+  78%  { transform: translateX(calc(1px * var(--s))); }
+  100% { transform: translateX(0); }
+}
+
+/* -------------------------------------------------------- the hearts */
+
+.heart {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  image-rendering: pixelated;
+  opacity: 0;
+  /* Centred on the click point; `lift` carries this translate through
+     its own keyframes, and the reduced-motion `glimmer` leaves it be. */
+  transform: translate(-50%, 0);
+  animation: lift 600ms steps(7, end) forwards;
+}
+
+@keyframes lift {
+  0%   { transform: translate(-50%, 0); opacity: 0; }
+  14%  { transform: translate(-50%, calc(-2px * var(--s))); opacity: 1; }
+  100% { transform: translate(-50%, calc(-15px * var(--s))); opacity: 0; }
+}
+
 /* A hidden tab animates nothing. */
 body.still .ring.on { animation: none; }
 
@@ -265,4 +334,15 @@ body.still .ring.on { animation: none; }
   .ring, .tip { transition: none; }
   .ring.on { animation: none; }
   .hello { transition: none; }
+  /* No hop and no wiggle - the script builds no .fx box at all. The
+     heart still answers the click, but it stays where it was put and
+     only fades. */
+  .heart { animation: glimmer 600ms linear forwards; }
+}
+
+@keyframes glimmer {
+  0%   { opacity: 0; }
+  20%  { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { opacity: 0; }
 }

@@ -50,7 +50,9 @@
   var tip = document.getElementById('tip');
   var hello = document.getElementById('hello');
   var data, state, scale = 1, active = null, pinned = null;
-  var rings = {}, buttons = {}, layers = {};
+  var rings = {}, buttons = {}, layers = {}, fx = {};
+  var reduce = window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function store(fn) { try { return fn(); } catch (e) { return null; } }
 
@@ -114,7 +116,13 @@
       if (!o.action) { b.setAttribute('aria-disabled', 'true'); }
       b.addEventListener('focus', function () { show(o.id, true); });
       b.addEventListener('blur', function () { hide(o.id); });
-      b.addEventListener('click', function () { activate(o); });
+      /* The keyboard path. A real button already turns Enter and Space
+         into a click, so this is the same reaction the mouse gets; the
+         heart pops from the top of the object, there being no cursor to
+         pop it from. */
+      b.addEventListener('click', function () {
+        poke(o, o.x + o.w / 2, o.y);
+      });
       buttons[o.id] = b;
       stage.appendChild(b);
     });
@@ -237,6 +245,11 @@
   }
 
   function onClick(e) {
+    /* Enter or Space on a focused button fires a click with no pointer
+       behind it, which bubbles up to here. That one is the button's own
+       to handle - letting it through as well would run the switch twice
+       and cancel itself out. */
+    if (!e.detail) { return; }
     var p = roomPoint(e);
     var o = at(p[0], p[1], e.pointerType === 'touch' ? 8 : 0);
     if (!o) { return; }
@@ -245,7 +258,105 @@
        would box it in a rectangle that a mouse user never asked for.
        The keyboard path reaches the same button through Tab. */
     show(o.id, false);
+    poke(o, p[0], p[1]);
+  }
+
+  /* --------------------------------------------------- the click reply */
+
+  /* Everything a click does, in one place: the object reacts, a heart
+     pops where the click landed, and whatever the object is actually for
+     happens. The reaction is decoration laid over the top, so it never
+     stands between a second click and the switch. */
+  function poke(o, px, py) {
+    react(o);
+    pop(px, py, o.id === 'cat' ? 3 : 1);
     activate(o);
+  }
+
+  /* One image inside an .fx box, in room pixels. */
+  function plate(src, ox, oy, w, h) {
+    var img = new Image();
+    img.className = 'fx-px';
+    img.src = src;
+    img.alt = '';
+    img.style.left = (ox * scale) + 'px';
+    img.style.top = (oy * scale) + 'px';
+    img.style.width = (w * scale) + 'px';
+    img.style.height = (h * scale) + 'px';
+    return img;
+  }
+
+  function sprite(id, x0, y0) {
+    var o = find(id);
+    return plate(BASE + o.sprite, o.x - x0, o.y - y0, o.w, o.h);
+  }
+
+  /* The hop, or the squish for anything too big to jump. The room is one
+     flat picture, so the object cannot be lifted out of it - instead
+     this rebuilds its neighbourhood from the backdrop and the sprites
+     and animates the one copy of it. */
+  function react(o) {
+    if (document.hidden || (reduce && reduce.matches)) { return; }
+    if (fx[o.id]) { fx[o.id].remove(); }   /* clicking again restarts it */
+
+    var pad = data.pad;
+    var x0 = o.x - pad.x, y0 = o.y - pad.t;
+    var box = document.createElement('div');
+    box.className = 'fx';
+    box.style.left = (x0 * scale) + 'px';
+    box.style.top = (y0 * scale) + 'px';
+    box.style.width = ((o.w + pad.x * 2) * scale) + 'px';
+    box.style.height = ((o.h + pad.t + pad.b) * scale) + 'px';
+
+    box.appendChild(plate(BASE + data.backdrop, -x0, -y0,
+                          data.canvas.w, data.canvas.h));
+    o.behind.forEach(function (id) { box.appendChild(sprite(id, x0, y0)); });
+
+    var me = sprite(o.id, x0, y0);
+    me.className = 'fx-px fx-me';
+    me.style.setProperty('--s', scale);
+    me.style.setProperty('--sqx', (o.w + 2) / o.w);
+    me.style.setProperty('--sqy', (o.h - 1) / o.h);
+    me.style.animation = (o.motion === 'hop' ? 'hop 300ms' : 'squish 320ms')
+      + ' steps(1, end) forwards';
+    box.appendChild(me);
+
+    o.front.forEach(function (id) { box.appendChild(sprite(id, x0, y0)); });
+
+    fx[o.id] = box;
+    stage.appendChild(box);
+    me.addEventListener('animationend', function () {
+      if (fx[o.id] === box) { delete fx[o.id]; }
+      box.remove();
+    });
+  }
+
+  /* n hearts from the click point. Cream gets three, because she is the
+     cat. They are staggered so they read as a little burst rather than
+     one thick heart. */
+  function pop(px, py, n) {
+    var names = Object.keys(data.hearts);
+    if (!names.length) { return; }
+    for (var i = 0; i < n; i++) {
+      heart(px + (i - (n - 1) / 2) * 6, py - i * 2,
+            names[(Math.random() * names.length) | 0], i * 110);
+    }
+  }
+
+  function heart(px, py, name, delay) {
+    var H = data.hearts[name];
+    var img = new Image();
+    img.className = 'heart';
+    img.src = BASE + H.src;
+    img.alt = '';
+    img.style.left = (px * scale) + 'px';
+    img.style.top = ((py - H.h) * scale) + 'px';
+    img.style.width = (H.w * scale) + 'px';
+    img.style.height = (H.h * scale) + 'px';
+    img.style.setProperty('--s', scale);
+    img.style.animationDelay = delay + 'ms';
+    stage.appendChild(img);
+    img.addEventListener('animationend', function () { img.remove(); });
   }
 
   /* --------------------------------------------------- hover and tips */
