@@ -112,6 +112,42 @@ body {
 
 .layer { position: absolute; }
 
+/* The second copy of the room, shown only while the hour is changing. */
+.stage img.over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+}
+.stage img.over.on { display: block; }
+
+@keyframes dissolve {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* The stars breathe rather than blink: one slow cycle, well under
+   anything that could read as a flash. */
+.stars { animation: twinkle 3.4s ease-in-out infinite alternate; }
+
+@keyframes twinkle {
+  from { opacity: .55; }
+  to   { opacity: 1; }
+}
+
+body.still .stars { animation: none; }
+
+/* The alarm clock's digits. One canvas pixel is one room pixel; the
+   element is scaled to the stage, so nothing that draws into it has to
+   know what size the room is being shown at. */
+.digits {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
 /* The hover ring, taken from the object's own silhouette. */
 .ring {
   position: absolute;
@@ -272,12 +308,19 @@ body {
   pointer-events: none;
 }
 
-.stage img.fx-px {
+/* Not `img`: the moving copy of the alarm clock carries a canvas of
+   live digits alongside its sprite, and both have to be placed the
+   same way. */
+.fx .fx-px {
   position: absolute;
   display: block;
+  image-rendering: pixelated;
 }
 
-.fx-me { transform-origin: 50% 100%; }
+.fx-me {
+  position: absolute;
+  transform-origin: 50% 100%;
+}
 
 /* Six frames up, three to land. `steps(1, end)` makes every segment
    hold its value and jump at the end, so the thing moves in whole
@@ -336,8 +379,10 @@ body.still .ring.on { animation: none; }
   .hello { transition: none; }
   /* No hop and no wiggle - the script builds no .fx box at all. The
      heart still answers the click, but it stays where it was put and
-     only fades. */
+     only fades. The hour still changes, it just arrives at once
+     instead of dissolving in. */
   .heart { animation: glimmer 600ms linear forwards; }
+  .stars { animation: none; opacity: 1; }
 }
 
 @keyframes glimmer {

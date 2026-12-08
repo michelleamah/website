@@ -107,6 +107,73 @@ add_role('blush', ('#FBE0E4', '#F3C7CE', '#DCA4AF', '#B07E8B'))
 add_role('snowf', ('#EDE7F7', '#DBD3ED', '#BDB3D7', '#978CB4'))
 add_role('snowc', ('#FDFBFF', '#F0ECF9', '#DAD3EB', '#B4ABCD'))
 
+# --------------------------------------------------------- times of day
+# The same room at four hours. Each one is a sky, a cast over everything
+# in the room, how far the window light reaches across the floor, and
+# whether the fairy lights are lit. Changing the hour is one argument to
+# room(), not a second room: every object follows the cast, so a thing
+# drawn once is correctly lit at all four without knowing they exist.
+TIMES = ('morning', 'afternoon', 'sunset', 'night')
+
+# The window's four bands, top of the sky down to the horizon. Sunset is
+# the one the room was drawn for and keeps the original four roles.
+SKY = {
+    'morning':   ('#BFD9F2', '#D6E4F3', '#F3DCE2', '#FCE5CD'),
+    'afternoon': ('#8FC4EE', '#A4D0F1', '#BADCF5', '#D0E8F9'),
+    'night':     ('#2F2851', '#393163', '#443B74', '#524888'),
+}
+
+for _t, _bands in SKY.items():
+    for _n, _c in enumerate(_bands):
+        add_role('%s%d' % (_t, _n + 1),
+                 (mix(_c, '#FFFFFF', 0.20), _c,
+                  mix(_c, DEEP, 0.20), mix(_c, DEEP, 0.38)))
+
+SKY['sunset'] = None            # drawn in the original sky1..sky4 roles
+
+# What the hour does to the room: a colour everything is mixed toward,
+# and how far. Afternoon is the neutral one and does nothing. Night is
+# a dusty purple-blue and stops well short of black - the guide has no
+# near-black in it, and a room you cannot see is not cosy.
+CAST = {
+    'morning':   ('#CBDEF7', 0.15),
+    'afternoon': (None, 0.0),
+    'sunset':    ('#FFD79A', 0.15),
+    'night':     ('#443F78', 0.40),
+}
+
+# How far the window light runs across the floor. Low morning sun comes
+# in long and flat, the afternoon is more overhead, and at night there
+# is nothing to come in.
+REACH = {'morning': 9, 'afternoon': 4, 'sunset': 7, 'night': 0}
+
+# And what the clock on the desk reads at each of them.
+HOUR = {'morning': (8, 0), 'afternoon': (13, 0),
+        'sunset': (18, 30), 'night': (22, 0)}
+
+
+def sky_roles(time):
+    return (('sky1', 'sky2', 'sky3', 'sky4') if time == 'sunset'
+            else tuple('%s%d' % (time, n) for n in (1, 2, 3, 4)))
+
+
+def cast_light(s, time):
+    """The whole room under one light, applied last of all: every pixel
+    mixed toward the hour's own colour by the same amount. Doing it here
+    rather than per object is the point - it means an object drawn once
+    is lit correctly at all four hours, and a new one is too, without
+    anybody remembering to light it."""
+    col, t = CAST[time]
+    if not col:
+        return
+    seen = {}
+    for n, c in enumerate(s.px):
+        if c is None:
+            continue
+        if c not in seen:
+            seen[c] = derived(mix(PALETTE[c], col, t))
+        s.px[n] = seen[c]
+
 
 def ellipse(s, cx, cy, rx, ry, c):
     """A filled ellipse. Round props - a seat, a mug, a pot - are round,
@@ -1040,8 +1107,11 @@ def rug(s, i, j, a, b):
 
 
 # ---------------------------------------------------------- things on walls
-def fairy_lights(s, side):
-    """A string draped in scallops, with 4 px bulbs and a soft halo."""
+def fairy_lights(s, side, lit=True):
+    """A string draped in scallops, with 4 px bulbs and a soft halo.
+    Unlit, the bulbs keep their colours but go two steps down the ramp
+    and lose the halo: a daylit bulb is a little coloured glass bead,
+    not a light."""
     edge = iso_edge((OX, OY - WALL_H + 15), FLOOR_N, side)
     bulbs = ('butter', 'cream', 'lilac', 'peri')
     for n, (x, y) in enumerate(edge):
@@ -1051,21 +1121,43 @@ def fairy_lights(s, side):
             c = bulbs[(n // 44) % 4]
             for dy in range(2, 7):              # the bulb itself
                 w = 4 if 2 < dy < 6 else 2
-                s.rect(x - w // 2 + 1, y + sag + dy, w, 1, P(c, 0))
-            for dy in range(1, 8):              # and its halo
-                w = 6 if 1 < dy < 7 else 4
-                for dx in range(-w // 2 + 1, w // 2 + 1):
-                    if s.at(x + dx, y + sag + dy) is None:
-                        s.put(x + dx, y + sag + dy, P(c, 1))
+                s.rect(x - w // 2 + 1, y + sag + dy, w,
+                       1, P(c, 0 if lit else 2))
+            if lit:
+                for dy in range(1, 8):          # and its halo
+                    w = 6 if 1 < dy < 7 else 4
+                    for dx in range(-w // 2 + 1, w // 2 + 1):
+                        if s.at(x + dx, y + sag + dy) is None:
+                            s.put(x + dx, y + sag + dy, P(c, 1))
             s.rect(x - 1, y + sag, 3, 3, P('taupe', 1))      # the cap
 
 
-def window(s, p, side, span, h=90):
-    """A posterized sunset in four flat bands behind a chunky frame."""
+# Where the clouds sit in each sky, and how big: small and few in the
+# morning, big and puffy in the afternoon, the sunset's own four kept as
+# they were, and none at night, where the stars want the room.
+CLOUDS = {
+    'morning':   ((-34, 26, 6), (-24, 24, 7), (32, 32, 5)),
+    'afternoon': ((-36, 22, 8), (-26, 20, 10), (30, 30, 8), (40, 26, 6)),
+    'sunset':    ((-36, 22, 8), (-26, 20, 10), (30, 30, 8), (40, 26, 6)),
+    'night':     (),
+}
+
+# Fixed, not random: the same stars have to come out in both windows
+# every time the room is built, or two renders of the same night would
+# not match.
+STARS = ((-44, 14), (-31, 28), (-20, 9), (-8, 34), (4, 18), (14, 41),
+         (23, 12), (34, 30), (45, 20), (-38, 44), (-14, 52), (9, 56),
+         (29, 48), (41, 58), (-27, 63), (17, 68), (-48, 33), (49, 38))
+
+
+def window(s, p, side, span, h=90, time='sunset'):
+    """Four flat bands of sky behind a chunky frame, and whatever that
+    hour hangs in them: the sunset's big low sun, a moon and stars at
+    night, clouds the rest of the time."""
     edge = iso_edge(p, span, side)
     bands = [h // 4, h // 4, h // 4, h - 3 * (h // 4)]
     off = 0
-    for role, hh in zip(('sky1', 'sky2', 'sky3', 'sky4'), bands):
+    for role, hh in zip(sky_roles(time), bands):
         for x, y in edge:
             s.rect(x, y - h + off, 1, hh, P(role, 1))
         for x, y in edge:                       # a soft seam between bands
@@ -1073,13 +1165,25 @@ def window(s, p, side, span, h=90):
         off += hh
     cx, cy = edge[len(edge) // 2]
     gt = cy - h
-    for r, step in ((18, 1), (12, 0)):          # a big soft sun
-        for dy in range(-r, r + 1):
-            for dx in range(-r - 4, r + 5):
-                if dx * dx + (dy * 2) ** 2 <= r * r + 24:
-                    s.put(cx + dx, gt + h - 32 + dy, P('sun', step))
-    for ox, oy, r in ((-36, 22, 8), (-26, 20, 10), (30, 30, 8),
-                      (40, 26, 6)):
+    if time == 'night':
+        for ox, oy in STARS:                    # the stars, two sizes
+            s.put(cx + ox, gt + oy,
+                  P('cream', 0 if (ox + oy) % 3 else 1))
+            if (ox + oy) % 4 == 0:
+                s.put(cx + ox + 1, gt + oy, P('cream', 1))
+        for r, step in ((11, 1), (9, 0)):       # and a moon, high and
+            for dy in range(-r, r + 1):         # small, bitten on one
+                for dx in range(-r, r + 1):     # side so it is a
+                    if (dx * dx + dy * dy <= r * r and               # crescent
+                            (dx + 7) ** 2 + dy * dy > (r + 1) ** 2):
+                        s.put(cx + 28 + dx, gt + 26 + dy, P('cream', step))
+    elif time == 'sunset':
+        for r, step in ((18, 1), (12, 0)):      # a big soft sun
+            for dy in range(-r, r + 1):
+                for dx in range(-r - 4, r + 5):
+                    if dx * dx + (dy * 2) ** 2 <= r * r + 24:
+                        s.put(cx + dx, gt + h - 32 + dy, P('sun', step))
+    for ox, oy, r in CLOUDS[time]:
         for dy in range(-r, r + 1):             # rounded clouds
             for dx in range(-r - 4, r + 5):
                 if dx * dx + (dy * 3) ** 2 <= r * r + 16:
@@ -2270,7 +2374,57 @@ DIGITS = {
     '3': ('###', '  #', '###', '  #', '###'),
     '4': ('# #', '# #', '###', '  #', '  #'),
     '5': ('###', '#  ', '###', '  #', '###'),
+    '6': ('###', '#  ', '###', '# #', '###'),
+    '7': ('###', '  #', '  #', '  #', '  #'),
+    '8': ('###', '# #', '###', '# #', '###'),
+    '9': ('###', '# #', '###', '  #', '###'),
+    ' ': ('   ', '   ', '   ', '   ', '   '),
 }
+
+# When this is a dict, clock() files the pixel positions of its digit
+# slots in it. The page needs them because the alarm clock shows the
+# visitor's own time, which the art cannot know: it draws the digits
+# itself, into these slots, with this glyph grid. They come off the same
+# iso edge the art would have drawn them along, so moving or redrawing
+# the clock moves the live digits with it and they stay in register.
+_CLOCK = None
+
+
+def desk_clock(s, i, j, up, time='sunset', dy=0):
+    """The little round clock on the desk, the one thing in the room
+    that says what hour it thinks it is. It is analog on purpose: a face
+    with two hands reads as a clock at a glance, where a second set of
+    digits a few feet from the nightstand's would only read as more
+    digits. Clicking it is what moves the room through the day."""
+    cx = OX + int((i - j) * TW)
+    cy = OY + int((i + j) * TH) - up + dy
+    R, LIFT = 9, 11
+
+    s.rect(cx - 5, cy - 3, 10, 3, P('slab', 2))         # the little foot
+    s.rect(cx - 5, cy - 3, 10, 1, H('slab', 1, 2))
+    s.rect(cx - 2, cy - 7, 4, 5, P('slab', 1))          # and its stem
+
+    fy = cy - LIFT - R
+    ellipse(s, cx, fy, R + 2, R + 2, P('blush', 2))     # the case
+    ellipse(s, cx, fy, R + 2, R + 1, P('blush', 1))     # lit from above
+    ellipse(s, cx, fy, R, R, P('cream', 0))             # and the face
+    ellipse(s, cx - 1, fy + 1, R - 2, R - 2, H('cream', 0, 1))
+
+    for n in range(12):                                 # twelve ticks,
+        a = n * math.pi / 6.0                           # the quarters
+        d = R - 1 if n % 3 else R - 2                   # a pixel longer
+        s.put(cx + int(round(math.sin(a) * d)),
+              fy - int(round(math.cos(a) * d)),
+              P('plum', 1 if n % 3 else 0))
+
+    hh, mm = HOUR[time]
+    for turns, reach, role in (((hh % 12 + mm / 60.0) / 12.0, R - 4, 0),
+                               (mm / 60.0, R - 2, 1)):
+        a = turns * 2 * math.pi
+        for t in range(reach + 1):                      # a hand, stepped
+            s.put(cx + int(round(math.sin(a) * t)),
+                  fy - int(round(math.cos(a) * t)), P('plum', role))
+    s.rect(cx - 1, fy - 1, 2, 2, P('blush', 2))         # the centre pin
 
 
 def clock(s, i, j, up, dy=0):
@@ -2286,22 +2440,23 @@ def clock(s, i, j, up, dy=0):
         if 3 < n < len(edge) - 4:
             s.rect(x, y + 3, 1, HH - 6, P('plum', 2))       # the glass
             s.rect(x, y + 3, 1, 1, P('plum', 1))
-    n0 = 6
-    for ch in '10:24':
-        if ch == ':':
-            x, y = edge[n0]
-            s.rect(x, y + 6, 1, 2, P('peri', 0))
-            s.rect(x, y + 10, 1, 2, P('peri', 0))
-            n0 += 2
-            continue
-        for col in range(3):
-            if n0 + col >= len(edge):
-                break
-            x, y = edge[n0 + col]
-            for row in range(5):
-                if DIGITS[ch][row][col] == '#':
-                    s.rect(x, y + 5 + row * 2, 1, 2, P('peri', 0))
-        n0 += 4
+    # No digits are drawn here. They are the visitor's own time, so the
+    # page draws them; all this does is record where they go. The clock
+    # in the picture is simply a clock with its face dark, which is what
+    # it looks like with nothing driving it.
+    if _CLOCK is not None:
+        slots, n0 = [], 6
+        for ch in 'HH:MM':
+            if ch == ':':
+                slots.append({'kind': 'colon', 'at': [list(edge[n0])]})
+                n0 += 2
+            else:
+                slots.append({'kind': 'digit',
+                              'at': [list(edge[n0 + c]) for c in range(3)
+                                     if n0 + c < len(edge)]})
+                n0 += 4
+        _CLOCK.update({'slots': slots, 'glyphs': DIGITS,
+                       'top': 5, 'rowh': 2, 'colon': [6, 10, 2]})
     top = iso_edge((OX + int((i - j) * TW),
                     OY + int((i + j) * TH) - up - HH), A, +1)
     for n, (x, y) in enumerate(top):                # two little bells
@@ -2382,7 +2537,8 @@ def drape(s, side, d_near, d_far, d_meet, mode, tag):
 # something is toggled; room() is the only place that reads it, so a new
 # switch means a new key here and a branch below, not a second copy of
 # the room.
-STATE = {'lamp': True, 'curtain_r': 'open', 'curtain_l': 'open'}
+STATE = {'lamp': True, 'curtain_r': 'open', 'curtain_l': 'open',
+         'time': 'sunset'}
 
 
 def room(cat=None, state=None):
@@ -2399,23 +2555,26 @@ def room(cat=None, state=None):
     # them goes dark, then the windows throw their light back over it.
     depth_bands(s)
     seam_ao(s)
-    if st['curtain_r'] == 'open':               # the two windows, on the
-        beam(s, 2, 4, +1, 6)                    # floor - and a drawn
-    if st['curtain_l'] == 'open':               # curtain stops its own
-        beam(s, 7, 4, -1, 6)
+    now = st['time']
+    reach = REACH[now]                          # how far the window
+    if reach:                                   # light runs: long and
+        if st['curtain_r'] == 'open':           # flat at a low morning
+            beam(s, 2, 4, +1, reach)            # sun, shorter overhead
+        if st['curtain_l'] == 'open':           # in the afternoon, and
+            beam(s, 7, 4, -1, reach)            # none at all at night
     wall_ao(s, 0, -1, 2.9, 0, 164, 0.17)        # behind the bookshelf
     wall_ao(s, 0.1, +1, 1.0, 0, 70, 0.12)       # and behind the lamp
     wall_ao(s, 10.9, +1, 1.4, 0, 96, 0.13)      # and behind the monstera
     rug(s, 4, 4, 5, 5)
 
-    obj(s, window, wall(2, +1, SILL), +1, 3, GLASS, tag='window_r')
+    obj(s, window, wall(2, +1, SILL), +1, 3, GLASS, now, tag='window_r')
     drape(s, +1, 1.45, 4.95, 3.5, st['curtain_r'], 'curtain_r')
     obj(s, curtain_rod, wall(1.3, +1, SILL + GLASS + 10), +1, 156)
     obj(s, wall_shelf, wall(6.1, +1, 118), +1, 1.3, tag='wall_shelf')
     obj(s, picture, wall(0.3, +1, 128), +1, 1, 'sunset', tag='picture')
     obj(s, picture, wall(8, +1, 136), +1, 1, 'flower', tag='picture2')
     obj(s, picture, wall(9.8, +1, 116), +1, 1, 'heart', tag='picture3')
-    obj(s, window, wall(7, -1, SILL), -1, 3, GLASS, tag='window_l')
+    obj(s, window, wall(7, -1, SILL), -1, 3, GLASS, now, tag='window_l')
     drape(s, -1, 6.45, 9.95, 8.5, st['curtain_l'], 'curtain_l')
     obj(s, curtain_rod, wall(6.3, -1, SILL + GLASS + 10), -1, 156)
     # Both of these used to sit behind the bookshelf, which is now twice
@@ -2426,9 +2585,11 @@ def room(cat=None, state=None):
     # Last of the wall, not first: the string hangs in front of the
     # glass, so it has to be painted over the windows and their rods
     # rather than under them.
-    obj(s, fairy_lights, +1, tag='fairy')
-    obj(s, fairy_lights, -1, tag='fairy')
+    glad = now in ('sunset', 'night')           # lit when it is worth it
+    obj(s, fairy_lights, +1, glad, tag='fairy')
+    obj(s, fairy_lights, -1, glad, tag='fairy')
 
+    dark = 1.0 if now == 'night' else 0.0
     cat = cat or cream()
     items = [
         (3, lambda: (contact(s, 0, 1, 1, 2.8),
@@ -2442,8 +2603,11 @@ def room(cat=None, state=None):
         (4, lambda: (contact(s, 1.1, 0, 4.1, 2.4),
                      cast(s, 1.1, 0, 4.3, 2.6),
                      obj(s, desk, 1.1, 0, 4.1, 2.4, tag='desk'),
-                     glow(s, *grid(3, 1, 44), bands=((34, 0.12),
-                                                     (20, 0.26))),
+                     # The monitor throws more light when there is
+                     # less of it about.
+                     glow(s, *grid(3, 1, 44),
+                          bands=((34, 0.12 + 0.10 * dark),
+                                 (20, 0.26 + 0.16 * dark))),
                      # Straight out from the middle of the monitor: the
                      # monitor faces down-left into the room, so "in
                      # front of it" is more j at the SAME i, not the next
@@ -2454,6 +2618,12 @@ def room(cat=None, state=None):
                      obj(s, computer, 2.75, -0.15, DESK_H, dy=-6, tag='computer'),
                      obj(s, mug, 3.9, 0.1, DESK_H, dy=2, tag='mug'),
                      obj(s, mousepad, 2.98, 0.57, DESK_H, dy=2, tag='mousepad'),
+                     # Front-right of the desktop, past the mouse and in
+                     # front of the mug: the one patch of desk with
+                     # nothing already standing on it.
+                     desk_shadow(s, 4.7, 1.15, DESK_H, 12, 6, dy=2),
+                     obj(s, desk_clock, 4.7, 1.15, DESK_H, now, dy=2,
+                         tag='desk_clock'),
                      obj(s, steam, 3.9, 0.1, DESK_H, 0, dy=2))),
         # The seat goes in BEFORE the desk and the back after it, so the
         # desktop laps over the front of the seat and the chair reads as
@@ -2475,15 +2645,20 @@ def room(cat=None, state=None):
         (4.6, lambda: obj(s, chair, 2.21, 1.78, 'back', tag='chair')),
         (6, lambda: (contact(s, 6.7, 0, 3, 3.1), cast(s, 6.7, 0, 3.2, 3.3),
                      obj(s, bed, 6.7, 0, 3, tag='bed'))),
+        # The lamp pushes back harder the darker the room is. It has
+        # to: the hour's cast falls on the glow as well as on
+        # everything else, so a pool of warm light mixed a third of the
+        # way toward night purple stops looking like a lamp that is on.
         (5.2, lambda: (st['lamp'] and glow(s, *wall(5.9, -1, 118),
-                                          bands=((70, 0.14), (42, 0.26))),
+                                           bands=((70, 0.14 + 0.13 * dark),
+                                                  (42, 0.26 + 0.22 * dark))),
                        contact(s, -0.2, 4.9, 0.9, 0.9, 0.2),
                        cast(s, -0.2, 4.9, 1.0, 1.0, 0.11, 0.35),
                        obj(s, floor_lamp, 0.25, 5.3, st['lamp'],
                            tag='lamp'),
                        st['lamp'] and glow(s, *grid(0.25, 5.3),
-                                           bands=((58, 0.12),
-                                                  (34, 0.26))))),
+                                           bands=((58, 0.12 + 0.12 * dark),
+                                                  (34, 0.26 + 0.22 * dark))))),
         (9, lambda: (contact(s, 9.8, 0, 1, 1), cast(s, 9.8, 0, 1.2, 1.2),
                      obj(s, bedside, 9.8, 0, tag='bedside'),
                      obj(s, clock, 9.85, 0.08, 46, tag='alarm_clock'))),
@@ -2517,6 +2692,8 @@ def room(cat=None, state=None):
     for _, fn in sorted(items, key=lambda t: t[0]):
         fn()
     outer_line(s)
+    # Last of all, so it falls on everything equally.
+    cast_light(s, now)
     return s
 
 

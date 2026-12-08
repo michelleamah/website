@@ -20,13 +20,15 @@ So the loop is: edit `iso2.py`, re-run this, reload the page.
 
 Output
 ------
-    room.png              the room as it loads
-    backdrop.png          the room with nothing standing in it
-    sprite/<id>.png       one object's own pixels, cropped
-    layers/<name>.png     what changes when a switch is thrown
+    room-<hour>.png       the room as it loads, at each hour of the day
+    backdrop-<hour>.png   the same with nothing standing in it
+    sprite/<hour>/<id>.png  one object's own pixels, cropped
+    layers/<hour>-<n>.png what changes when a switch is thrown
+    layers/stars.png      the night sky's stars, so they can twinkle
     outline/<id>.png      the 1px hover outline, cropped to the object
     heart-<colour>.png    the little heart a click pops
-    regions.json          ids, labels, boxes, hit masks, layer offsets
+    regions.json          ids, labels, boxes, hit masks, layer offsets,
+                          the alarm clock's digit slots
 
 The backdrop and the sprites are what let a clicked object hop. The room
 is one flat picture, so an object cannot be lifted out of it - but given
@@ -96,6 +98,7 @@ MEANING = {
     'fairy':      ('Fairy lights', 'click to change colour', None),
     'window_r':   ('Window', None, None),
     'window_l':   ('Window', None, None),
+    'desk_clock': ('Desk clock', 'click to change the hour', 'toggle'),
     'cat':        ('Cream', 'she is unimpressed', None),
 }
 
@@ -201,19 +204,19 @@ def diff(base, other):
 
 
 # ----------------------------------------------------------------- build
-def build():
-    for sub in ('', 'layers', 'outline', 'sprite'):
-        d = os.path.join(OUT, sub)
-        if not os.path.isdir(d):
-            os.makedirs(d)
+def one_hour(time, cat, shared):
+    """Everything the page needs for the room at one hour of the day.
 
-    cat = R.cream()                      # one cat, so every render matches
-
+    Geometry does not change between the four - the same draws happen in
+    the same places - so the masks, the outlines and the hit areas are
+    worked out once, at the first hour, and handed back in `shared` for
+    the rest to reuse. Only colour changes, so only the pictures are
+    made four times."""
     R._CAPTURE = {}
-    base = R.room(cat=cat)
-    captured = R._CAPTURE
-    R._CAPTURE = None
-    write_png(os.path.join(OUT, 'room.png'), base)
+    if shared is None:
+        R._CLOCK = {}
+    base = R.room(cat=cat, state={'time': time})
+    captured, R._CAPTURE = R._CAPTURE, None
 
     masks = {}
     for tag, surfaces in captured.items():      # draw order, not sorted
@@ -224,13 +227,13 @@ def build():
     # The room again with every object hidden - used only to fill the
     # holes the objects leave, never for the rest of the picture.
     R._HIDE = frozenset(captured)
-    hidden = R.room(cat=cat)
+    hidden = R.room(cat=cat, state={'time': time})
     R._HIDE = frozenset()
 
     # Who owns each pixel: the last object to have drawn on it, which is
     # the one the finished room is showing there.
     owner = {}
-    for tag in masks:                       # masks is in draw order
+    for tag in masks:                           # masks is in draw order
         for p in masks[tag]:
             owner[p] = tag
 
@@ -239,17 +242,18 @@ def build():
     for pts in masks.values():
         for x, y in pts:
             backdrop.put(x, y, hidden.at(x, y))
-    write_png(os.path.join(OUT, 'backdrop.png'), backdrop)
 
+    write_png(os.path.join(OUT, 'room-%s.png' % time), base)
+    write_png(os.path.join(OUT, 'backdrop-%s.png' % time), backdrop)
+    sdir = os.path.join(OUT, 'sprite', time)
+    if not os.path.isdir(sdir):
+        os.makedirs(sdir)
+
+    first = shared is None
     objects = []
     for tag in sorted(masks):
         surfaces, pts = captured[tag], masks[tag]
         x0, y0, w, h = bbox(pts)
-        ring = outline(pts)
-        card = Surface(w + 2, h + 2)
-        for x, y in ring:
-            card.put(x - x0 + 1, y - y0 + 1, GLOW)
-        write_png(os.path.join(OUT, 'outline', tag + '.png'), card)
 
         # The object on its own. Where the finished room is still
         # showing this object, the sprite takes the room's own pixel, so
@@ -265,8 +269,15 @@ def build():
                         p = (x0 + x, y0 + y)
                         sheet.put(x, y, base.at(*p) if owner[p] == tag
                                   else one.at(*p))
-        write_png(os.path.join(OUT, 'sprite', tag + '.png'), sheet)
+        write_png(os.path.join(sdir, tag + '.png'), sheet)
 
+        if not first:
+            continue
+        ring = outline(pts)
+        card = Surface(w + 2, h + 2)
+        for x, y in ring:
+            card.put(x - x0 + 1, y - y0 + 1, GLOW)
+        write_png(os.path.join(OUT, 'outline', tag + '.png'), card)
         label, hint, action = MEANING.get(tag, (None, None, None))
         objects.append({
             'id': tag,
@@ -275,36 +286,93 @@ def build():
             'action': action,
             'x': x0, 'y': y0, 'w': w, 'h': h,
             'motion': 'squish' if w * h > BIG else 'hop',
-            'sprite': 'sprite/%s.png' % tag,
+            'sprite': '%s.png' % tag,
             'outline': {'src': 'outline/%s.png' % tag,
                         'x': x0 - 1, 'y': y0 - 1},
             'rle': rle(pts, x0, y0, w, h),
         })
 
-    # Painter's order decides what the pointer hits when two objects
-    # overlap: the one drawn last is the one in front, so the hit test
-    # walks this list backwards. captured preserves draw order in
-    # Python 3.7+, so take it from there rather than sorting by depth.
-    order = list(captured.keys())
-    objects.sort(key=lambda o: order.index(o['id']))
+    if first:
+        # Painter's order decides what the pointer hits when two objects
+        # overlap: the one drawn last is the one in front, so the hit
+        # test walks this list backwards. captured preserves draw order
+        # in Python 3.7+, so take it from there rather than by depth.
+        order = list(captured.keys())
+        objects.sort(key=lambda o: order.index(o['id']))
 
-    # Who overlaps whom, in draw order. While one object is moving the
-    # page redraws its whole neighbourhood, so it needs to know which
-    # objects share that patch of room and which side of this one they
-    # were painted on.
-    for n, o in enumerate(objects):
-        box = (o['x'] - PAD_X, o['y'] - PAD_T,
-               o['x'] + o['w'] + PAD_X, o['y'] + o['h'] + PAD_B)
-        back, front = [], []
-        for m, other in enumerate(objects):
-            if m == n:
-                continue
-            if (other['x'] > box[2] or other['x'] + other['w'] < box[0]
-                    or other['y'] > box[3]
-                    or other['y'] + other['h'] < box[1]):
-                continue
-            (back if m < n else front).append(other['id'])
-        o['behind'], o['front'] = back, front
+        # Who overlaps whom, in draw order. While one object is moving
+        # the page redraws its whole neighbourhood, so it needs to know
+        # which objects share that patch of room and which side of this
+        # one they were painted on.
+        for n, o in enumerate(objects):
+            box = (o['x'] - PAD_X, o['y'] - PAD_T,
+                   o['x'] + o['w'] + PAD_X, o['y'] + o['h'] + PAD_B)
+            back, front = [], []
+            for m, other in enumerate(objects):
+                if m == n:
+                    continue
+                if (other['x'] > box[2] or other['x'] + other['w'] < box[0]
+                        or other['y'] > box[3]
+                        or other['y'] + other['h'] < box[1]):
+                    continue
+                (back if m < n else front).append(other['id'])
+            o['behind'], o['front'] = back, front
+        shared = {'objects': objects, 'clock': R._CLOCK}
+        R._CLOCK = None
+
+    layers = {}
+    for name, flip in LAYERS:
+        st = dict(flip, time=time)
+        d, pts = diff(base, R.room(cat=cat, state=st))
+        if not pts:
+            continue
+        x0, y0, w, h = bbox(pts)
+        write_png(os.path.join(OUT, 'layers', '%s-%s.png' % (time, name)),
+                  crop(d, x0, y0, w, h))
+        layers[name] = {'src': 'layers/%s-%s.png' % (time, name),
+                        'x': x0, 'y': y0, 'w': w, 'h': h}
+
+    # The stars come out as their own layer so the page can breathe them
+    # in and out. Taken by rendering the same night with nothing in the
+    # sky and keeping what differs, which is the stars and the moon and
+    # nothing else.
+    stars = None
+    if time == 'night':
+        keep = R.STARS
+        R.STARS = ()
+        d, pts = diff(base, R.room(cat=cat, state={'time': time}))
+        R.STARS = keep
+        if pts:
+            x0, y0, w, h = bbox(pts)
+            write_png(os.path.join(OUT, 'layers', 'stars.png'),
+                      crop(d, x0, y0, w, h))
+            stars = {'src': 'layers/stars.png',
+                     'x': x0, 'y': y0, 'w': w, 'h': h}
+
+    # The alarm clock's digits are drawn by the page, after the hour's
+    # cast has already been applied to everything else, so they need the
+    # cast applied to them here instead.
+    col, t = R.CAST[time]
+    ink = R.PALETTE[R.P('peri', 0)]
+    if col:
+        ink = R.mix(ink, col, t)
+
+    hour = {'base': 'room-%s.png' % time,
+            'backdrop': 'backdrop-%s.png' % time,
+            'sprites': 'sprite/%s/' % time,
+            'layers': layers, 'ink': ink}
+    if stars:
+        hour['stars'] = stars
+    return hour, shared
+
+
+def build():
+    for sub in ('', 'layers', 'outline', 'sprite'):
+        d = os.path.join(OUT, sub)
+        if not os.path.isdir(d):
+            os.makedirs(d)
+
+    cat = R.cream()                      # one cat, so every render matches
 
     # The heart, straight off the art's own 7x6 grid and in the room's
     # own colours, so the thing that pops on a click belongs to the same
@@ -322,26 +390,18 @@ def build():
         write_png(os.path.join(OUT, 'heart-%s.png' % name), card)
         hearts[name] = {'src': 'heart-%s.png' % name, 'w': hw, 'h': hh}
 
-    layers = {}
-    for name, state in LAYERS:
-        d, pts = diff(base, R.room(cat=cat, state=state))
-        if not pts:
-            continue
-        x0, y0, w, h = bbox(pts)
-        write_png(os.path.join(OUT, 'layers', name + '.png'),
-                  crop(d, x0, y0, w, h))
-        layers[name] = {'src': 'layers/%s.png' % name,
-                        'x': x0, 'y': y0, 'w': w, 'h': h}
+    times, shared = {}, None
+    for time in R.TIMES:
+        times[time], shared = one_hour(time, cat, shared)
 
     data = {
-        'canvas': {'w': base.w, 'h': base.h},
-        'base': 'room.png',
-        'backdrop': 'backdrop.png',
+        'canvas': {'w': R.CANVAS_W, 'h': R.CANVAS_H},
         'pad': {'t': PAD_T, 'x': PAD_X, 'b': PAD_B},
         'hearts': hearts,
+        'clock': shared['clock'],
         'state': dict(R.STATE),
-        'layers': layers,
-        'objects': objects,
+        'times': times,
+        'objects': shared['objects'],
     }
     blob = json.dumps(data, separators=(',', ':'))
     with open(os.path.join(OUT, 'regions.json'), 'w') as f:
@@ -359,7 +419,7 @@ def build():
 if __name__ == '__main__':
     d = build()
     print('%s  %dx%d' % (OUT, d['canvas']['w'], d['canvas']['h']))
-    print('%d objects, %d layers' % (len(d['objects']), len(d['layers'])))
+    print('%d objects, %d hours' % (len(d['objects']), len(d['times'])))
     for o in d['objects']:
         print('  %-12s %4d,%-4d %3dx%-3d  %-7s %s'
               % (o['id'], o['x'], o['y'], o['w'], o['h'],

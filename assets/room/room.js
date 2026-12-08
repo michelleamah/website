@@ -1,16 +1,23 @@
-/* The room, phase 1.
+/* The room, phases 1 and 2.
  *
  * Everything positional in here is read from regions.json, which
  * build_room.py measured off the drawing code itself. If an object
  * moves in art/iso2.py, you re-run that build and this file needs no
- * edit at all - the hit area, the hover ring and the toggle layers all
- * move with it. The only things hard-coded below are words.
+ * edit at all - the hit area, the hover ring, the toggle layers and the
+ * alarm clock's digit slots all move with it. The only things
+ * hard-coded below are words.
  */
 (function () {
   'use strict';
 
   var BASE = 'assets/room/';
   var HINT_KEY = 'room.hinted.v1';
+  var TIMES = ['morning', 'afternoon', 'sunset', 'night'];
+
+  /* Some objects are the handle for a switch that is not named after
+     them: the desk clock moves the hour. */
+  var KEY = { desk_clock: 'time' };
+  function keyOf(id) { return KEY[id] || id; }
 
   /* State-dependent copy. Not geometry - geometry comes from the JSON. */
   var COPY = {
@@ -25,6 +32,12 @@
     curtain_l: {
       'open':   ['Curtains', 'click to draw them'],
       'closed': ['Curtains', 'click to open them']
+    },
+    desk_clock: {
+      morning:   ['Desk clock', '8:00 - click for the afternoon'],
+      afternoon: ['Desk clock', '1:00 - click for the evening'],
+      sunset:    ['Desk clock', '6:30 - click for the night'],
+      night:     ['Desk clock', '10:00 - click for the morning']
     }
   };
 
@@ -35,14 +48,21 @@
     curtain_r: { open: 'The curtains are open.',
                  closed: 'The curtains are drawn.' },
     curtain_l: { open: 'The curtains are open.',
-                 closed: 'The curtains are drawn.' }
+                 closed: 'The curtains are drawn.' },
+    desk_clock: { morning: 'Morning. The room is cool and bright.',
+                  afternoon: 'Afternoon. Clear sky, flat light.',
+                  sunset: 'Sunset. The lamp and the fairy lights are on.',
+                  night: 'Night. Stars out, the room lit from inside.' }
   };
 
   /* What a toggle flips to. */
   var NEXT = {
     lamp: function (v) { return !v; },
     curtain_r: function (v) { return v === 'open' ? 'closed' : 'open'; },
-    curtain_l: function (v) { return v === 'open' ? 'closed' : 'open'; }
+    curtain_l: function (v) { return v === 'open' ? 'closed' : 'open'; },
+    time: function (v) {
+      return TIMES[(TIMES.indexOf(v) + 1) % TIMES.length];
+    }
   };
 
   var stage = document.getElementById('stage');
@@ -51,10 +71,13 @@
   var hello = document.getElementById('hello');
   var data, state, scale = 1, active = null, pinned = null;
   var rings = {}, buttons = {}, layers = {}, fx = {};
+  var roomImg, overImg, starsImg, digits, tid = null, fading = 0;
   var reduce = window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  function still() { return reduce && reduce.matches; }
   function store(fn) { try { return fn(); } catch (e) { return null; } }
+  function hour() { return data.times[state.time]; }
 
   /* ------------------------------------------------------------ setup */
 
@@ -73,32 +96,61 @@
       });
   }
 
+  /* The hour the room opens at is the visitor's own. Clicking the desk
+     clock takes it from them after that. */
+  function hourNow() {
+    var h = new Date().getHours();
+    if (h >= 20 || h < 5) { return 'night'; }
+    if (h < 11) { return 'morning'; }
+    if (h < 17) { return 'afternoon'; }
+    return 'sunset';
+  }
+
   function build(d) {
     data = d;
     state = Object.assign({}, d.state);
+    state.time = hourNow();
+    state.lamp = lampFor(state.time);
 
-    var room = new Image();
-    room.className = 'room';
-    room.src = BASE + d.base;
-    room.alt = 'An isometric pixel bedroom: a desk with a computer, a ' +
-      'bed, a sofa, a bookshelf, plants, and a cat sitting on the rug.';
-    room.width = d.canvas.w;
-    room.height = d.canvas.h;
-    stage.appendChild(room);
+    roomImg = new Image();
+    roomImg.className = 'room';
+    roomImg.src = BASE + hour().base;
+    roomImg.alt = 'An isometric pixel bedroom: a desk with a computer, ' +
+      'a bed, a sofa, a bookshelf, plants, and a cat sitting on the rug.';
+    roomImg.width = d.canvas.w;
+    roomImg.height = d.canvas.h;
+    stage.appendChild(roomImg);
 
-    Object.keys(d.layers).forEach(function (name) {
-      var L = d.layers[name];
+    /* The second copy of the room, used only while the hour is
+       changing: the new room fades in over the old one in six steps. */
+    overImg = new Image();
+    overImg.className = 'over';
+    overImg.alt = '';
+    stage.appendChild(overImg);
+
+    starsImg = new Image();
+    starsImg.className = 'layer stars';
+    starsImg.alt = '';
+    stage.appendChild(starsImg);
+
+    /* One image per switch. The source changes with the hour; whether
+       it shows at all is down to the switch. */
+    Object.keys(d.times[state.time].layers).forEach(function (name) {
       var img = new Image();
       img.className = 'layer';
-      img.src = BASE + L.src;
       img.alt = '';
-      img.width = L.w;
-      img.height = L.h;
-      img.dataset.x = L.x;
-      img.dataset.y = L.y;
       layers[name] = img;
       stage.appendChild(img);
     });
+
+    /* The alarm clock's digits, drawn rather than baked, because they
+       are the visitor's own time. One pixel of canvas is one pixel of
+       room, so nothing here has to know about the display scale. */
+    digits = document.createElement('canvas');
+    digits.className = 'digits';
+    digits.width = d.canvas.w;
+    digits.height = d.canvas.h;
+    stage.appendChild(digits);
 
     d.objects.forEach(function (o) {
       var ring = new Image();
@@ -131,7 +183,7 @@
     stage.appendChild(hello);
 
     layout();
-    paintLayers();
+    paintHour(false);
     firstVisit();
 
     window.addEventListener('resize', layout);
@@ -140,11 +192,12 @@
     stage.addEventListener('click', onClick);
     document.addEventListener('visibilitychange', function () {
       document.body.classList.toggle('still', document.hidden);
+      tick();
     });
   }
 
   function labelFor(o) {
-    var c = COPY[o.id] && COPY[o.id][String(state[o.id])];
+    var c = COPY[o.id] && COPY[o.id][String(state[keyOf(o.id)])];
     var label = c ? c[0] : o.label;
     var hint = c ? c[1] : o.hint;
     return hint ? label + ': ' + hint : label;
@@ -164,6 +217,8 @@
 
     stage.style.width = (W * scale) + 'px';
     stage.style.height = (H * scale) + 'px';
+    digits.style.width = (W * scale) + 'px';
+    digits.style.height = (H * scale) + 'px';
 
     data.objects.forEach(function (o) {
       var ring = rings[o.id];
@@ -183,16 +238,140 @@
       b.style.height = h + 'px';
     });
 
+    placeLayers();
+  }
+
+  /* Sized and placed from the JSON, not from naturalWidth: this runs
+     before the images have finished loading, and a not-yet-loaded image
+     measures zero. */
+  function place(img, L) {
+    img.style.left = (L.x * scale) + 'px';
+    img.style.top = (L.y * scale) + 'px';
+    img.style.width = (L.w * scale) + 'px';
+    img.style.height = (L.h * scale) + 'px';
+  }
+
+  function placeLayers() {
+    if (!data) { return; }
+    var T = hour();
     Object.keys(layers).forEach(function (name) {
-      var img = layers[name];
-      img.style.left = (img.dataset.x * scale) + 'px';
-      img.style.top = (img.dataset.y * scale) + 'px';
-      /* Sized from the JSON, not from naturalWidth: layout() runs
-         before the images have finished loading, and a not-yet-loaded
-         image measures zero. */
-      img.style.width = (data.layers[name].w * scale) + 'px';
-      img.style.height = (data.layers[name].h * scale) + 'px';
+      if (T.layers[name]) { place(layers[name], T.layers[name]); }
     });
+    if (T.stars) { place(starsImg, T.stars); }
+  }
+
+  /* -------------------------------------------------- hours of the day */
+
+  /* Morning and afternoon have light enough of their own. */
+  function lampFor(t) { return t === 'sunset' || t === 'night'; }
+
+  function paintHour(animate) {
+    var T = hour();
+
+    /* The switches move first, under the dissolve. Their pictures are
+       opaque patches of the new hour, so a curtain that is drawn stays
+       drawn right through the change instead of flicking open. */
+    Object.keys(layers).forEach(function (name) {
+      if (T.layers[name]) { layers[name].src = BASE + T.layers[name].src; }
+    });
+    /* Nothing uses the backdrop until something is clicked, and by then
+       a 24KB fetch would be standing between the click and the hop. */
+    new Image().src = BASE + T.backdrop;
+    starsImg.classList.toggle('on', !!T.stars);
+    if (T.stars) { starsImg.src = BASE + T.stars.src; }
+    placeLayers();
+    paintLayers();
+    paintClock();
+
+    if (!animate || still()) {
+      roomImg.src = BASE + T.base;
+      overImg.classList.remove('on');
+      return;
+    }
+    /* A stepped dissolve, not a blur: six frames of the new room coming
+       up over the old one, which is as close to a pixel crossfade as
+       two images can get without a dither mask. */
+    overImg.src = BASE + T.base;
+    overImg.classList.add('on');
+    overImg.style.animation = 'none';
+    void overImg.offsetWidth;
+    overImg.style.animation = 'dissolve 1s steps(6, end) forwards';
+
+    /* Settling the new room underneath cannot hang on the animation
+       ending. A tab in the background throttles its animations and may
+       not end one for minutes, and the room would sit on the old
+       picture that whole time. So: whichever of the two arrives first,
+       and a token so that a faster second click still wins. */
+    var mine = ++fading;
+    function settle() {
+      if (mine !== fading) { return; }
+      roomImg.src = BASE + T.base;
+      overImg.classList.remove('on');
+    }
+    overImg.onanimationend = settle;
+    setTimeout(settle, 1050);
+  }
+
+  /* ---------------------------------------------------- the alarm clock */
+
+  /* 12 or 24 hour, as the visitor's own locale has it. */
+  var H12 = (function () {
+    try {
+      return /[ap]\.?\s?m/i.test(
+        new Date(2020, 0, 1, 13, 0).toLocaleTimeString());
+    } catch (e) { return false; }
+  }());
+
+  function timeText() {
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    if (H12) { h = h % 12 || 12; }
+    return (h < 10 ? (H12 ? ' ' : '0') + h : '' + h) +
+      ':' + (m < 10 ? '0' + m : '' + m);
+  }
+
+  /* The digits, into the slots the art measured, with the art's own
+     glyph grid. ox/oy let the same drawing go either onto the canvas
+     over the whole room or into a little one that hops with the clock. */
+  function drawDigits(ctx, ox, oy) {
+    var C = data.clock;
+    if (!C) { return; }
+    ctx.fillStyle = hour().ink;
+    var txt = timeText();
+    C.slots.forEach(function (slot, n) {
+      var p = slot.at[0];
+      if (!p) { return; }
+      if (slot.kind === 'colon') {
+        ctx.fillRect(p[0] - ox, p[1] - oy + C.colon[0], 1, C.colon[2]);
+        ctx.fillRect(p[0] - ox, p[1] - oy + C.colon[1], 1, C.colon[2]);
+        return;
+      }
+      var g = C.glyphs[txt.charAt(n)];
+      if (!g) { return; }
+      slot.at.forEach(function (q, col) {
+        for (var row = 0; row < g.length; row++) {
+          if (g[row].charAt(col) === '#') {
+            ctx.fillRect(q[0] - ox, q[1] - oy + C.top + row * C.rowh,
+                         1, C.rowh);
+          }
+        }
+      });
+    });
+  }
+
+  function paintClock() {
+    var ctx = digits.getContext('2d');
+    ctx.clearRect(0, 0, digits.width, digits.height);
+    drawDigits(ctx, 0, 0);
+  }
+
+  /* One timer on the minute boundary, not a frame loop, and none at all
+     while the tab is hidden. A number that changes once a minute is not
+     motion, so reduced motion leaves this alone. */
+  function tick() {
+    if (tid) { clearTimeout(tid); tid = null; }
+    if (document.hidden || !data) { return; }
+    paintClock();
+    tid = setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
   }
 
   /* -------------------------------------------------------- hit tests */
@@ -288,7 +467,8 @@
 
   function sprite(id, x0, y0) {
     var o = find(id);
-    return plate(BASE + o.sprite, o.x - x0, o.y - y0, o.w, o.h);
+    return plate(BASE + hour().sprites + o.sprite,
+                 o.x - x0, o.y - y0, o.w, o.h);
   }
 
   /* The hop, or the squish for anything too big to jump. The room is one
@@ -296,7 +476,7 @@
      this rebuilds its neighbourhood from the backdrop and the sprites
      and animates the one copy of it. */
   function react(o) {
-    if (document.hidden || (reduce && reduce.matches)) { return; }
+    if (document.hidden || still()) { return; }
     if (fx[o.id]) { fx[o.id].remove(); }   /* clicking again restarts it */
 
     var pad = data.pad;
@@ -308,17 +488,37 @@
     box.style.width = ((o.w + pad.x * 2) * scale) + 'px';
     box.style.height = ((o.h + pad.t + pad.b) * scale) + 'px';
 
-    box.appendChild(plate(BASE + data.backdrop, -x0, -y0,
+    box.appendChild(plate(BASE + hour().backdrop, -x0, -y0,
                           data.canvas.w, data.canvas.h));
     o.behind.forEach(function (id) { box.appendChild(sprite(id, x0, y0)); });
 
-    var me = sprite(o.id, x0, y0);
-    me.className = 'fx-px fx-me';
+    /* A box rather than the sprite itself, because some objects carry
+       something drawn on top of them - the alarm clock its digits - and
+       whatever is painted on a thing has to move when the thing does. */
+    var me = document.createElement('div');
+    me.className = 'fx-me';
+    me.style.left = ((o.x - x0) * scale) + 'px';
+    me.style.top = ((o.y - y0) * scale) + 'px';
+    me.style.width = (o.w * scale) + 'px';
+    me.style.height = (o.h * scale) + 'px';
     me.style.setProperty('--s', scale);
     me.style.setProperty('--sqx', (o.w + 2) / o.w);
     me.style.setProperty('--sqy', (o.h - 1) / o.h);
     me.style.animation = (o.motion === 'hop' ? 'hop 300ms' : 'squish 320ms')
       + ' steps(1, end) forwards';
+    me.appendChild(plate(BASE + hour().sprites + o.sprite, 0, 0, o.w, o.h));
+    if (o.id === 'alarm_clock' && data.clock) {
+      var c = document.createElement('canvas');
+      c.className = 'fx-px';
+      c.width = o.w;
+      c.height = o.h;
+      c.style.left = '0px';
+      c.style.top = '0px';
+      c.style.width = (o.w * scale) + 'px';
+      c.style.height = (o.h * scale) + 'px';
+      drawDigits(c.getContext('2d'), o.x, o.y);
+      me.appendChild(c);
+    }
     box.appendChild(me);
 
     o.front.forEach(function (id) { box.appendChild(sprite(id, x0, y0)); });
@@ -375,7 +575,7 @@
     pinned = fromFocus ? id : pinned;
     rings[id].classList.add('on');
 
-    var c = COPY[id] && COPY[id][String(state[id])];
+    var c = COPY[id] && COPY[id][String(state[keyOf(id)])];
     tip.innerHTML = '';
     var b = document.createElement('b');
     b.textContent = c ? c[0] : o.label;
@@ -412,11 +612,22 @@
   /* -------------------------------------------------------- the knobs */
 
   function activate(o) {
-    if (!o.action || !NEXT[o.id]) { return; }
-    state[o.id] = NEXT[o.id](state[o.id]);
-    paintLayers();
-    buttons[o.id].setAttribute('aria-label', labelFor(o));
-    say.textContent = told[o.id] ? told[o.id][String(state[o.id])] : '';
+    var k = keyOf(o.id);
+    if (!o.action || !NEXT[k]) { return; }
+    state[k] = NEXT[k](state[k]);
+    if (k === 'time') {
+      /* The hour decides whether the lamp is on, the way it decides
+         everything else about the light. Clicking the lamp afterwards
+         still wins, until the hour moves again. */
+      state.lamp = lampFor(state.time);
+      paintHour(true);
+    } else {
+      paintLayers();
+    }
+    Object.keys(buttons).forEach(function (id) {
+      buttons[id].setAttribute('aria-label', labelFor(find(id)));
+    });
+    say.textContent = told[o.id] ? told[o.id][String(state[k])] : '';
     show(o.id, pinned === o.id);
     dismissHint();
   }
@@ -437,6 +648,7 @@
   /* --------------------------------------------------- the first hint */
 
   function firstVisit() {
+    tick();
     if (store(function () { return localStorage.getItem(HINT_KEY); })) {
       return;
     }
