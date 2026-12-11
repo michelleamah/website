@@ -127,9 +127,16 @@ body {
   to   { opacity: 1; }
 }
 
-/* The stars breathe rather than blink: one slow cycle, well under
-   anything that could read as a flash. */
+/* The stars breathe rather than blink: a slow cycle, well under
+   anything that could read as a flash.
+
+   Two fields, alternate stars in each, on cycles that are neither the
+   same length nor in step. One field was one opacity, so the whole sky
+   brightened and dimmed together and read as a lamp on a dimmer; with
+   the two drifting against each other no two neighbouring stars stay
+   in phase. Both stay far below three cycles a second. */
 .stars { animation: twinkle 3.4s ease-in-out infinite alternate; }
+.stars2 { animation-duration: 4.6s; animation-delay: -1.7s; }
 
 @keyframes twinkle {
   from { opacity: .55; }

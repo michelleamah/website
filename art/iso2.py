@@ -104,7 +104,14 @@ add_role('blush', ('#FBE0E4', '#F3C7CE', '#DCA4AF', '#B07E8B'))
 # the pair and the cushions keep the brighter, which is the order the
 # wood and the oat were in. Both step toward lavender rather than grey,
 # so the shading stays in the room's own family.
-add_role('snowf', ('#EDE7F7', '#DBD3ED', '#BDB3D7', '#978CB4'))
+#
+# The pair started only 18 points of luminance apart at the top rung,
+# which is inside the outline's own contrast - so the frame was being
+# drawn by its outline and almost nothing else, and at 6x the sofa went
+# flat. The frame drops to about 30 points clear, which reads as a
+# painted frame against white cushions without taking it out of the
+# pastel range or making it a grey.
+add_role('snowf', ('#E2DAF2', '#CEC5E4', '#ADA2CB', '#897DA8'))
 add_role('snowc', ('#FDFBFF', '#F0ECF9', '#DAD3EB', '#B4ABCD'))
 
 # --------------------------------------------------------- times of day
@@ -147,9 +154,14 @@ CAST = {
 # is nothing to come in.
 REACH = {'morning': 9, 'afternoon': 4, 'sunset': 7, 'night': 0}
 
-# And what the clock on the desk reads at each of them.
+# And what the clock on the desk reads at each of them. The minute
+# matters as much as the hour: on a face this small two hands within
+# about 20 degrees of each other merge into one, and the clock stops
+# reading as a clock. 6:30 did exactly that - both hands pointing very
+# nearly straight down - so the evening is 6:20, which separates them
+# by seventy degrees and still says early evening.
 HOUR = {'morning': (8, 0), 'afternoon': (13, 0),
-        'sunset': (18, 30), 'night': (22, 0)}
+        'sunset': (18, 20), 'night': (22, 0)}
 
 
 def sky_roles(time):
@@ -2213,6 +2225,13 @@ def pot(s, cx, cy, w, ph, role, taper=0.76, soil='wood', on=None):
     pots that stand on something drawn by another call and so cannot
     darken it.
     """
+    # Snap to whole pixels first. grid() gives a fraction back for a
+    # fractional tile, and the mouth is drawn by two things that have to
+    # agree on where it is: the soil ellipse here, and pot_lip() later,
+    # whose loop counts whole rows. Half a pixel of disagreement left
+    # the soil's bottom row sitting one row BELOW the near lip - a bar
+    # of earth across the front of the pot.
+    cx, cy = int(round(cx)), int(round(cy))
     ry = max(2, w // 2)                         # twice as wide as tall
     my = cy - ph                                # the plane of the mouth
     rb = max(2, int(round(w * taper)))          # the foot
@@ -2247,14 +2266,18 @@ def pot(s, cx, cy, w, ph, role, taper=0.76, soil='wood', on=None):
     ellipse(s, cx, my, w, ry, P(role, 0))               # the rim,
     ellipse(s, cx, my - 1, w - 1, ry - 1, H(role, 0, 1))  # two px of it
     ellipse(s, cx, my, w - 3, ry - 1, P(role, 3))       # the wall inside
-    ellipse(s, cx, my + 2, w - 5, max(1, ry - 2), P(soil, 3))
-    ellipse(s, cx + 1, my + 1, w - 7, max(1, ry - 3), H(soil, 2, 3))
+    # The soil has to end no lower than that inner wall. One row deeper
+    # and it falls past the near lip, and a bar of earth appears across
+    # the front of the pot where there should be nothing but pot.
+    ellipse(s, cx, my + 1, w - 5, max(1, ry - 2), P(soil, 3))
+    ellipse(s, cx + 1, my, w - 7, max(1, ry - 3), H(soil, 2, 3))
     return my
 
 
 def pot_lip(s, cx, my, w, role):
     """The near half of a pot's rim, painted again after whatever grows
     out of it, so the stems come out of the pot and not from behind it."""
+    cx, my = int(round(cx)), int(round(my))     # same plane as pot()
     ry = max(2, w // 2)
     for dy in range(0, ry + 1):
         half = w * math.sqrt(max(0.0, 1 - (dy / float(ry)) ** 2))

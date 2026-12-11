@@ -33,11 +33,14 @@
       'open':   ['Curtains', 'click to draw them'],
       'closed': ['Curtains', 'click to open them']
     },
+    /* The desk clock's is built rather than listed: the time it reads
+       belongs to the art, which draws the hands, so it comes through
+       the data with the rest of the hour. Only the words are here. */
     desk_clock: {
-      morning:   ['Desk clock', '8:00 - click for the afternoon'],
-      afternoon: ['Desk clock', '1:00 - click for the evening'],
-      sunset:    ['Desk clock', '6:30 - click for the night'],
-      night:     ['Desk clock', '10:00 - click for the morning']
+      morning:   ['Desk clock', 'click for the afternoon'],
+      afternoon: ['Desk clock', 'click for the evening'],
+      sunset:    ['Desk clock', 'click for the night'],
+      night:     ['Desk clock', 'click for the morning']
     }
   };
 
@@ -71,7 +74,7 @@
   var hello = document.getElementById('hello');
   var data, state, scale = 1, active = null, pinned = null;
   var rings = {}, buttons = {}, layers = {}, fx = {};
-  var roomImg, overImg, starsImg, digits, tid = null, fading = 0;
+  var roomImg, overImg, starfields = [], digits, tid = null, fading = 0;
   var reduce = window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -128,10 +131,15 @@
     overImg.alt = '';
     stage.appendChild(overImg);
 
-    starsImg = new Image();
-    starsImg.className = 'layer stars';
-    starsImg.alt = '';
-    stage.appendChild(starsImg);
+    /* Two fields of stars, on cycles half a beat apart, so the sky
+       twinkles instead of pulsing as one lamp. */
+    starfields = [1, 2].map(function (n) {
+      var img = new Image();
+      img.className = 'layer stars stars' + n;
+      img.alt = '';
+      stage.appendChild(img);
+      return img;
+    });
 
     /* One image per switch. The source changes with the hour; whether
        it shows at all is down to the switch. */
@@ -196,8 +204,18 @@
     });
   }
 
+  /* The desk clock's hint leads with the time its hands are drawn at.
+     That time comes from the hour's own data, because the art draws the
+     hands and so owns what they say. */
+  function copyFor(id) {
+    var c = COPY[id] && COPY[id][String(state[keyOf(id)])];
+    if (!c || id !== 'desk_clock') { return c; }
+    var T = data && hour();
+    return T && T.face ? [c[0], T.face + ' - ' + c[1]] : c;
+  }
+
   function labelFor(o) {
-    var c = COPY[o.id] && COPY[o.id][String(state[keyOf(o.id)])];
+    var c = copyFor(o.id);
     var label = c ? c[0] : o.label;
     var hint = c ? c[1] : o.hint;
     return hint ? label + ': ' + hint : label;
@@ -239,6 +257,7 @@
     });
 
     placeLayers();
+    rescale();          /* any click reaction still in the air */
   }
 
   /* Sized and placed from the JSON, not from naturalWidth: this runs
@@ -257,7 +276,9 @@
     Object.keys(layers).forEach(function (name) {
       if (T.layers[name]) { place(layers[name], T.layers[name]); }
     });
-    if (T.stars) { place(starsImg, T.stars); }
+    starfields.forEach(function (img, n) {
+      if (T.stars && T.stars[n]) { place(img, T.stars[n]); }
+    });
   }
 
   /* -------------------------------------------------- hours of the day */
@@ -277,8 +298,11 @@
     /* Nothing uses the backdrop until something is clicked, and by then
        a 24KB fetch would be standing between the click and the hop. */
     new Image().src = BASE + T.backdrop;
-    starsImg.classList.toggle('on', !!T.stars);
-    if (T.stars) { starsImg.src = BASE + T.stars.src; }
+    starfields.forEach(function (img, n) {
+      var F = T.stars && T.stars[n];
+      img.classList.toggle('on', !!F);
+      if (F) { img.src = BASE + F.src; }
+    });
     placeLayers();
     paintLayers();
     paintClock();
@@ -452,17 +476,43 @@
     activate(o);
   }
 
+  /* Everything in a click reaction is laid out in scaled pixels, and a
+     reaction outlives the frame it was built in. Resize the window
+     during those 300ms and the old scale is baked into the element.
+     So the room pixels are recorded on the element and re-applied by
+     rescale(), which layout() calls. */
+  function placePx(el, x, y, w, h) {
+    el.dataset.px = [x, y, w, h].join(' ');
+    el.style.left = (x * scale) + 'px';
+    el.style.top = (y * scale) + 'px';
+    el.style.width = (w * scale) + 'px';
+    el.style.height = (h * scale) + 'px';
+    return el;
+  }
+
+  function rescale() {
+    var all = stage.querySelectorAll('[data-px]');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i], p = el.dataset.px.split(' ');
+      el.style.left = (p[0] * scale) + 'px';
+      el.style.top = (p[1] * scale) + 'px';
+      el.style.width = (p[2] * scale) + 'px';
+      el.style.height = (p[3] * scale) + 'px';
+      /* The keyframes measure the hop and the heart's rise in room
+         pixels, so they need the new scale too. */
+      if (el.style.getPropertyValue('--s')) {
+        el.style.setProperty('--s', scale);
+      }
+    }
+  }
+
   /* One image inside an .fx box, in room pixels. */
   function plate(src, ox, oy, w, h) {
     var img = new Image();
     img.className = 'fx-px';
     img.src = src;
     img.alt = '';
-    img.style.left = (ox * scale) + 'px';
-    img.style.top = (oy * scale) + 'px';
-    img.style.width = (w * scale) + 'px';
-    img.style.height = (h * scale) + 'px';
-    return img;
+    return placePx(img, ox, oy, w, h);
   }
 
   function sprite(id, x0, y0) {
@@ -483,10 +533,7 @@
     var x0 = o.x - pad.x, y0 = o.y - pad.t;
     var box = document.createElement('div');
     box.className = 'fx';
-    box.style.left = (x0 * scale) + 'px';
-    box.style.top = (y0 * scale) + 'px';
-    box.style.width = ((o.w + pad.x * 2) * scale) + 'px';
-    box.style.height = ((o.h + pad.t + pad.b) * scale) + 'px';
+    placePx(box, x0, y0, o.w + pad.x * 2, o.h + pad.t + pad.b);
 
     box.appendChild(plate(BASE + hour().backdrop, -x0, -y0,
                           data.canvas.w, data.canvas.h));
@@ -497,10 +544,7 @@
        whatever is painted on a thing has to move when the thing does. */
     var me = document.createElement('div');
     me.className = 'fx-me';
-    me.style.left = ((o.x - x0) * scale) + 'px';
-    me.style.top = ((o.y - y0) * scale) + 'px';
-    me.style.width = (o.w * scale) + 'px';
-    me.style.height = (o.h * scale) + 'px';
+    placePx(me, o.x - x0, o.y - y0, o.w, o.h);
     me.style.setProperty('--s', scale);
     me.style.setProperty('--sqx', (o.w + 2) / o.w);
     me.style.setProperty('--sqy', (o.h - 1) / o.h);
@@ -512,10 +556,7 @@
       c.className = 'fx-px';
       c.width = o.w;
       c.height = o.h;
-      c.style.left = '0px';
-      c.style.top = '0px';
-      c.style.width = (o.w * scale) + 'px';
-      c.style.height = (o.h * scale) + 'px';
+      placePx(c, 0, 0, o.w, o.h);
       drawDigits(c.getContext('2d'), o.x, o.y);
       me.appendChild(c);
     }
@@ -549,10 +590,7 @@
     img.className = 'heart';
     img.src = BASE + H.src;
     img.alt = '';
-    img.style.left = (px * scale) + 'px';
-    img.style.top = ((py - H.h) * scale) + 'px';
-    img.style.width = (H.w * scale) + 'px';
-    img.style.height = (H.h * scale) + 'px';
+    placePx(img, px, py - H.h, H.w, H.h);
     img.style.setProperty('--s', scale);
     img.style.animationDelay = delay + 'ms';
     stage.appendChild(img);
@@ -575,7 +613,7 @@
     pinned = fromFocus ? id : pinned;
     rings[id].classList.add('on');
 
-    var c = COPY[id] && COPY[id][String(state[keyOf(id)])];
+    var c = copyFor(id);
     tip.innerHTML = '';
     var b = document.createElement('b');
     b.textContent = c ? c[0] : o.label;

@@ -24,7 +24,8 @@ Output
     backdrop-<hour>.png   the same with nothing standing in it
     sprite/<hour>/<id>.png  one object's own pixels, cropped
     layers/<hour>-<n>.png what changes when a switch is thrown
-    layers/stars.png      the night sky's stars, so they can twinkle
+    layers/stars1-2.png   the night sky's stars, in two interleaved
+                          fields so they twinkle out of step
     outline/<id>.png      the 1px hover outline, cropped to the object
     heart-<colour>.png    the little heart a click pops
     regions.json          ids, labels, boxes, hit masks, layer offsets,
@@ -332,22 +333,31 @@ def one_hour(time, cat, shared):
         layers[name] = {'src': 'layers/%s-%s.png' % (time, name),
                         'x': x0, 'y': y0, 'w': w, 'h': h}
 
-    # The stars come out as their own layer so the page can breathe them
-    # in and out. Taken by rendering the same night with nothing in the
-    # sky and keeping what differs, which is the stars and the moon and
-    # nothing else.
+    # The stars come out as their own layers so the page can breathe
+    # them in and out. Taken by rendering the same night with some of
+    # the stars missing from the sky and keeping what differs, which is
+    # exactly those stars.
+    #
+    # TWO layers, alternate stars in each, because one layer is one
+    # opacity: every star in the sky then brightened and dimmed on the
+    # same beat, which is not what a sky does. Two fields on offset
+    # cycles read as stars twinkling independently, and still cost two
+    # images rather than eighteen.
     stars = None
     if time == 'night':
         keep = R.STARS
-        R.STARS = ()
-        d, pts = diff(base, R.room(cat=cat, state={'time': time}))
+        fields = []
+        for half in (0, 1):
+            R.STARS = tuple(p for n, p in enumerate(keep) if n % 2 != half)
+            d, pts = diff(base, R.room(cat=cat, state={'time': time}))
+            if pts:
+                x0, y0, w, h = bbox(pts)
+                src = 'layers/stars%d.png' % (half + 1)
+                write_png(os.path.join(OUT, src), crop(d, x0, y0, w, h))
+                fields.append({'src': src, 'x': x0, 'y': y0, 'w': w, 'h': h})
         R.STARS = keep
-        if pts:
-            x0, y0, w, h = bbox(pts)
-            write_png(os.path.join(OUT, 'layers', 'stars.png'),
-                      crop(d, x0, y0, w, h))
-            stars = {'src': 'layers/stars.png',
-                     'x': x0, 'y': y0, 'w': w, 'h': h}
+        if fields:
+            stars = fields
 
     # The alarm clock's digits are drawn by the page, after the hour's
     # cast has already been applied to everything else, so they need the
@@ -357,7 +367,13 @@ def one_hour(time, cat, shared):
     if col:
         ink = R.mix(ink, col, t)
 
-    hour = {'base': 'room-%s.png' % time,
+    # What the desk clock's hands read, as a 12-hour string, so the
+    # tooltip can say it without a second copy of the hour table. It
+    # had one, and the two drifted apart the moment the evening moved
+    # off 6:30.
+    hh, mm = R.HOUR[time]
+    hour = {'face': '%d:%02d' % (hh % 12 or 12, mm),
+            'base': 'room-%s.png' % time,
             'backdrop': 'backdrop-%s.png' % time,
             'sprites': 'sprite/%s/' % time,
             'layers': layers, 'ink': ink}
