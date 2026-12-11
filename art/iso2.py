@@ -1939,9 +1939,13 @@ def throw_pillow(s, i, j, role, up, heart=None, W=26, PH=24, CUT=3,
     def lit(x, t):
         nx = (x - cx) / half
         ny = (t - (PH - 1) / 2.0) / ((PH - 1) / 2.0)
-        r = max(abs(nx), abs(ny))           # lightest in the middle,
-        return (P(role, 0) if r < 0.36 else  # darker toward every edge
-                H(role, 0, 1) if r < 0.72 else P(role, 1))
+        # A soft oval highlight falls across the stuffed centre. The
+        # cubic contour rounds the transition toward the rim, where
+        # max(|nx|, |ny|) put a square patch of light on what is
+        # supposed to be a plump cushion, not a flat panel.
+        r = (abs(nx) ** 3 + abs(ny) ** 3) ** (1.0 / 3.0)
+        return (P(role, 0) if r < 0.40 else
+                H(role, 0, 1) if r < 0.78 else P(role, 1))
 
     body(0, 0, lit)
     for n in range(CUT + 1, W - CUT - 1):   # a sliver of top face, so it
