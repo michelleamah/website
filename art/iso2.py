@@ -443,9 +443,9 @@ def lift(s, x, y, role, step=0):
 
 
 def depth_bands(s):
-    """A stepped gradient over the two big surfaces: the floor and the
-    walls go a little darker as they run back toward the corner where
-    the two walls meet, in two flat steps rather than a blur.
+    """A stepped gradient over the floor: the boards go a little darker
+    as they run back toward the corner where the two walls meet, in
+    small flat steps rather than a blur.
 
     Without it the floor is one even field from the back corner to the
     front point, and a field that even reads as a flat shape no matter
@@ -453,6 +453,14 @@ def depth_bands(s):
     big ones put a visible edge across the middle of the floor, and an
     edge across the floor reads as a stain on the boards rather than as
     distance.
+
+    The walls used to get the same treatment, and it was a mistake. A
+    floor is lit from above, so it genuinely falls off with distance;
+    a flat wall facing the room does not, and five stepped bands across
+    it read as patches of a different paint rather than as depth. Each
+    wall is now one colour from the wainscot to the ceiling, and what
+    breaks it up is what should: the shadows objects throw on it, the
+    light out of the window, and the lamp.
     """
     once = set()
     for i in range(FLOOR_N):
@@ -464,12 +472,6 @@ def depth_bands(s):
             p = (OX + (i - j) * TW, OY + (i + j) * TH)
             tiles(p, 1, 1,
                   lambda x, y, _i, _j, k=k: dim(s, x, y, k, once))
-    for d in (+1, -1):
-        for n, (x, y) in enumerate(iso_edge((OX, OY), FLOOR_N, d)):
-            t = n / float(FLOOR_N * TW)
-            k = max(0.0, 0.125 - 0.025 * int(t * 10))
-            for yy in range(y - WALL_H - 6, y):
-                dim(s, x, yy, k, once)
 
 
 def seam_ao(s):
@@ -483,8 +485,12 @@ def seam_ao(s):
         for x, y in iso_edge((OX, OY), FLOOR_N, d):
             for t in range(8):
                 dim(s, x, y + t, 0.24 - t * 0.028, once)
-    for n in range(9):
-        k = 0.20 - n * 0.022
+    # The corner itself, kept narrow. It ran nine pixels on to each wall
+    # and faded out over them, which on an otherwise flat wall is not a
+    # join any more - it is a strip of darker paint down the back of the
+    # room. Three pixels reads as the corner and nothing else.
+    for n in range(3):
+        k = 0.20 - n * 0.055
         for yy in range(OY - WALL_H - 6, OY):
             dim(s, OX - 1 - n, yy, k, once)
             dim(s, OX + 2 + n, yy, k, once)
@@ -1713,21 +1719,19 @@ def bed(s, i, j, length):
     iso_box(s, i, j, length, DEEP_, 10, 'oat', up=18)         # the mattress
 
     dj = j + 1.0                                    # the duvet, from the
-    iso_box(s, i, dj, length, DEEP_ - 1.0, 13, 'peri', up=28)  # pillows down
-    dx = OX + int((i - dj - (DEEP_ - 1.0)) * TW)    # and its drape over
-    dy_ = OY + int((i + dj + DEEP_ - 1.0) * TH) - 28           # the side
-    for n, (x, y) in enumerate(iso_edge((dx, dy_), length, +1)):
-        s.rect(x, y, 1, 9, H('peri', 1, 2))         # two steps of a roll,
-        s.rect(x, y + 9, 1, 3, P('peri', 2))        # not one cut edge
-        if n < 4 or n > length * TW - 5:
-            s.rect(x, y - 13, 1, 25, P('peri', 2))
+    duvet(s, i, dj, length, DEEP_ - 1.0, 13, 'peri', up=28)    # pillows down
 
-    sx = OX + int((i - dj) * TW)                    # the sheet, turned back
-    sy = OY + int((i + dj) * TH) - 41               # over the duvet's head
-    iso_slab(s, (sx, sy), length, 7, P('cream', 0), P('cream', 2), h=5)
+    # The sheet turned back over its head, built the same way so its
+    # edge rolls over instead of being cut square - but with no quilting
+    # and no creases of its own, because at seven pixels deep there is
+    # no room for either and both only muddle the fold.
+    duvet(s, i, dj, length, 0.44, 6, 'cream', up=41,
+          quilt=False, creases=False, pw=5)
+    sx = OX + int((i - dj) * TW)
+    sy = OY + int((i + dj) * TH) - 41
     for n, (x, y) in enumerate(iso_edge((sx, sy), length, +1)):
-        if 4 < n < length * TW * 2 - 5 and n % 23 == 11:
-            for t in range(8):                      # a crease or two in it
+        if 6 < n < length * TW * 2 - 7 and n % 23 == 11:
+            for t in range(5):                      # a crease or two in it
                 s.put(x - 2 * t, y + t, H('cream', 0, 1))
 
     # Two identical pillows centered as a pair along the mattress head.
@@ -1767,25 +1771,116 @@ def bed(s, i, j, length):
                 s.put(x - 2 * t, y + t, H('lilac', 1, 2))
 
 
-def _iso_super(px, py, NA, NB, lim):
+def _iso_super(px, py, NA, NB, lim, pw=3):
     """The pixels of a superellipse laid on the grid - a slab with its
     corners taken off - collected row by row.
 
     Row by row is the whole trick: stepping the two axes a pixel at a
     time leaves a gap at every other column, so each band is gathered as
     the extent of its own rows and then filled, the way iso_slab does.
+
+    pw sets how much of the corner comes off: 3 is a cushion, 6 or 8 a
+    big soft rectangle like a duvet, which wants its corners eased
+    rather than rounded away.
     """
     rows = {}
     for n in range(NA + 1):
         u = 2.0 * n / NA - 1
         for t in range(NB + 1):
             v = 2.0 * t / NB - 1
-            if abs(u) ** 3 + abs(v) ** 3 > lim:
+            if abs(u) ** pw + abs(v) ** pw > lim:
                 continue
             x, y = px + n - 2 * t, py + n // 2 + t
             lo, hi = rows.get(y, (x, x))
             rows[y] = (min(lo, x), max(hi, x))
     return rows
+
+
+def _iso_rows(px, py, NA, NB, pw, vmax):
+    """The superellipse again, but clipped to a strip |v| <= vmax down
+    its middle, gathered row by row so it can be filled.
+
+    The strip and the superellipse are both convex and the grid map is
+    linear, so the overlap is convex too - which is what makes filling
+    between each row's ends exact rather than a guess.
+    """
+    rows = {}
+    for n in range(NA + 1):
+        u = 2.0 * n / NA - 1
+        for t in range(NB + 1):
+            v = 2.0 * t / NB - 1
+            if abs(v) > vmax or abs(u) ** pw + abs(v) ** pw > 1.0:
+                continue
+            x, y = px + n - 2 * t, py + n // 2 + t
+            lo, hi = rows.get(y, (x, x))
+            rows[y] = (min(lo, x), max(hi, x))
+    return rows
+
+
+def duvet(s, i, j, length, depth, h, role, up=0, quilt=True,
+          creases=True, pw=7):
+    """A duvet, built the way the pillows are rather than as a box.
+
+    A box has three flat faces meeting at hard edges, which is right for
+    a drawer and wrong for bedding: it read as a slab of painted wood
+    laid on the mattress. This is a superellipse with its corners eased,
+    a top shaded from the middle outward so it domes, and a side rolled
+    off the bottom of each column so the edge turns over instead of
+    being cut. Then the things that say 'quilt': a grid of stitch marks
+    on the iso axes, and a few soft creases running the length of it.
+    """
+    px = OX + int((i - j) * TW)
+    py = OY + int((i + j) * TH) - up - h
+    NA, NB = int(length * TW), int(depth * TW / 2)
+    PW = pw                                 # eased corners, not round ones
+
+    # The side, dropped from each column's lowest row so the roll
+    # follows the duvet's own outline rather than smearing downward.
+    outer = _iso_super(px, py, NA, NB, 1.0, PW)
+    foot_of = {}
+    for y, (lo, hi) in outer.items():
+        for x in range(lo, hi + 1):
+            if y > foot_of.get(x, -10 ** 9):
+                foot_of[x] = y
+    for x, y in foot_of.items():
+        s.rect(x, y, 1, 2, H(role, 1, 2))           # the turn of the roll
+        s.rect(x, y + 2, 1, h - 3, P(role, 2))      # the hanging face
+        s.rect(x, y + h - 1, 1, 2, P(role, 3))      # and its own shadow
+
+    # The top. Not concentric rings: on a shape this close to a
+    # rectangle a ring hugs the rim all the way round, so nested rings
+    # paint a picture frame and the middle stays one flat field. A
+    # duvet thrown over a mattress is a roll - high down its length,
+    # falling away to both long edges - so it is shaded across its
+    # depth only, in bands that run the length of the bed.
+    for vmax, dy, c in ((1.00, 0, P(role, 2)),
+                        (0.82, 0, H(role, 1, 2)),
+                        (0.58, 0, P(role, 1)),
+                        (0.30, -1, H(role, 0, 1))):
+        for y, (lo, hi) in _iso_rows(px, py + dy, NA, NB, PW, vmax).items():
+            s.rect(lo, y, hi - lo + 1, 1, c)
+
+    # Quilting: a stitch every few steps along both iso axes, inside the
+    # rim so the pattern never runs off the edge it is sewn into.
+    inner = _iso_super(px, py, NA, NB, 0.72, PW)
+    for n in range(0, NA + 1, 9) if quilt else ():
+        for t in range(0, NB + 1, 5):
+            x, y = px + n - 2 * t, py + n // 2 + t
+            lo_hi = inner.get(y)
+            if lo_hi and lo_hi[0] <= x <= lo_hi[1]:
+                s.put(x, y, H(role, 1, 2))
+                s.put(x + 1, y, H(role, 1, 2))
+
+    # And a couple of creases down its length.
+    for n, (x, y) in (enumerate(iso_edge((px, py), length, +1))
+                      if creases else ()):
+        if n % 47 == 21:
+            for t in range(min(NB, 14)):
+                xx, yy = x - 2 * t, y + t
+                lo_hi = inner.get(yy)
+                if lo_hi and lo_hi[0] <= xx <= lo_hi[1]:
+                    s.put(xx, yy, H(role, 1, 2))
+                    s.put(xx + 1, yy, P(role, 1))
 
 
 def bed_pillow(s, i, j, a, b, h, role, up=0):
@@ -1816,6 +1911,13 @@ def bed_pillow(s, i, j, a, b, h, role, up=0):
         for y, (lo, hi) in _iso_super(px + dx, py + dy, NA, NB,
                                       lim).items():
             s.rect(lo, y, hi - lo + 1, 1, c)
+    # The seam, run just inside the rim: only the two ends of each row,
+    # so it draws the piping round the edge rather than filling another
+    # band over the face. It is what tells the eye the pillow has a
+    # cover on it, and with it the same shape stops reading as a blob.
+    for y, (lo, hi) in _iso_super(px + 1, py, NA, NB, 0.90).items():
+        s.put(lo, y, H(role, 1, 2))
+        s.put(hi, y, H(role, 1, 2))
 
 
 def bedside(s, i, j):
@@ -1955,8 +2057,13 @@ def throw_pillow(s, i, j, role, up, heart=None, W=26, PH=24, CUT=3,
         # max(|nx|, |ny|) put a square patch of light on what is
         # supposed to be a plump cushion, not a flat panel.
         r = (abs(nx) ** 3 + abs(ny) ** 3) ** (1.0 / 3.0)
-        return (P(role, 0) if r < 0.40 else
-                H(role, 0, 1) if r < 0.78 else P(role, 1))
+        # Four steps, not three, and the outermost a half-step darker
+        # than the body: with the rim the same tone as the field around
+        # the highlight, the whole pillow was two flat shapes and read
+        # as a sticker. The dark rim is what gives it an edge to turn.
+        return (P(role, 0) if r < 0.34 else
+                H(role, 0, 1) if r < 0.62 else
+                P(role, 1) if r < 0.87 else H(role, 1, 2))
 
     body(0, 0, lit)
     for n in range(CUT + 1, W - CUT - 1):   # a sliver of top face, so it
@@ -2028,14 +2135,14 @@ def sofa(s, i, j, length):
     for k in range(2):                          # and two to sit on
         cj = inner_j + 0.07 + k * inner_len / 2.0
         cdep = inner_len / 2.0 - 0.14   # a four-pixel seam between them
-        iso_box(s, ci, cj, cd, cdep, SEAT_C, R, up=SEAT_Y)
-        cx = OX + int((ci - cj) * TW)
-        cy = OY + int((ci + cj) * TH) - SEAT_Y - SEAT_C
-        # The puff: the same top inset three rows straight down, which on
-        # a 2:1 grid is one step in along BOTH edges at once. Offset in x
-        # instead and it lands off the stair and shows a hard corner.
-        iso_slab(s, (cx, cy + 3), cd - 0.2, int(cdep * TW / 2) - 3,
-                 H(R, 0, 1))
+        # Built like the duvet rather than as a box with an inset lid.
+        # A box gives a flat top, a flat front and a hard edge where
+        # they meet, and no amount of inset slab on top of that reads as
+        # stuffing - the corner is still a corner. This rounds the front
+        # edge over, domes the top across the cushion's depth, and lets
+        # the seam between the two cushions do the rest.
+        duvet(s, ci, cj, cdep, cd, SEAT_C, R, up=SEAT_Y,
+              quilt=False, creases=False, pw=4)
     # What the back cushions drop onto the seat, along the line where the
     # two meet. Without it the seat's top face runs straight into the back
     # and the four cushions read as one cream mass.
@@ -2053,6 +2160,17 @@ def sofa(s, i, j, length):
                               (0.82, 'lilac', None)):
         cj = inner_j + inner_len * frac - PW / 2
         pi = i + AT + BD
+        # What the pillow throws on to the back cushion it leans against.
+        # Drawn before the pillow, so the pillow covers the near half of
+        # it and only the fringe shows - which is what a contact shadow
+        # is. Two passes, the outer one half as deep.
+        lean = iso_edge((OX + int((pi - cj) * TW),
+                         OY + int((pi + cj) * TH) - SEAT_Y - SEAT_C - 4),
+                        PW, -1)
+        for x, y in lean:
+            for t in range(22):
+                dim(s, x + 1, y - t, 0.11 * (1.0 - t / 22.0))
+                dim(s, x + 2, y - t, 0.06 * (1.0 - t / 22.0))
         throw_pillow(s, pi, cj, role, SEAT_Y + SEAT_C, heart)
         # And the shadow at its base - right at the foot, run forward
         # along the grid rather than dropped down the screen.
@@ -2627,22 +2745,28 @@ STATE = {'lamp': True, 'curtain_r': 'open', 'curtain_l': 'open',
 # The centre nudges are each shape's drawn middle measured against its
 # anchor - the monitor hangs 5px right of its, the chair 1px, the
 # keyboard half a pixel left.
-# The column is set a little left of the desk's own middle, because
-# what should look centred is the keyboard AND the pad beside it, not
-# the keyboard alone. The pair is 88px wide across a 131px desk, so
-# centring the pair puts the keyboard - and with it the column - 28px
-# left of centre. Going further left runs the keyboard off the desk's
-# left edge; going right leaves the pad hanging over the right one.
-COL = 1.0625
+#
+# COL is the desk's own middle, so the monitor, the keyboard and the
+# chair stand in the centre of the desk and the pad sits out to the
+# right, where a mouse goes. The column was briefly set 28px left of
+# this, to centre the keyboard AND the pad as a pair - but what the eye
+# reads as the middle of a desk is the screen, not the midpoint of the
+# screen and the mouse, and 28px left of centre reads as a monitor
+# pushed into the corner.
+COL = 1.9375
 def _at(col, depth, nudge=0.0):
     col -= nudge
     return (depth + col) / 2.0, (depth - col) / 2.0
 
-MONI = _at(COL, 2.60, 0.1625)
-CHAIR = _at(COL, 3.99, 0.0231)
-# Far enough back from the desk's front edge to leave a clear band of
-# desktop, near enough that it still reads as belonging to the chair.
-KEYB = _at(COL, 3.75, -0.0125)
+MONI = _at(COL, 2.6313, 0.1625)
+# Not tucked all the way under. The seat's near edge used to land within
+# a third of a pixel of the desk's own near edge, so the chair read as
+# pushed in and hid half the keyboard; it now stands 8px proud of that
+# edge, which separates the two and leaves the keys in view.
+CHAIR = _at(COL, 4.0398, 0.0231)
+# Back to the middle of the desk's depth: 24px of bare desktop between
+# the keys and the near edge, which is the band a wrist would rest on.
+KEYB = _at(COL, 3.5499, -0.0125)
 # Hard right of the keyboard at the SAME depth. How far a flat thing on
 # the desk stands from the viewer is c = y - x/2, which works out to
 # depend on j alone - so sharing the keyboard's j puts the pad in the
@@ -2651,19 +2775,17 @@ KEYB = _at(COL, 3.75, -0.0125)
 # and back edges then fall on the same two lines, which is also why the
 # pad is built one notch deeper below: an 11px slab like the keyboard's
 # rather than the 9px it had, so both edges line up and not just one.
-PAD = (KEYB[0] + 1.4375, KEYB[1])
-# The mug used to stand squarely behind the desk clock, 181 of its
-# pixels hidden by it. It goes to the back of the desk instead, in the
-# bare strip right of the monitor, where it is behind the mouse rather
-# than inside the clock.
-MUG_AT = (3.488, 0.622)
-# The clock takes the back right corner. The front right looks like the
-# better spot for the one thing on this desk that gets clicked, but the
-# desk is not wide enough: standing there, the clock's face reaches back
-# over the mouse pad's near corner, and there is no way to clear it
-# without hanging the clock off the right edge. At the back it is clear
-# of everything and still entirely in view.
-CLOCK_AT = (5.150, 1.019)
+PAD = (KEYB[0] + 1.3750, KEYB[1])
+# The clock stands immediately right of the monitor, in the monitor's
+# own depth band, so the two read as a pair squared to the desk rather
+# than as one thing adrift on the diagonal. Out in the back right
+# corner it had nothing to sit beside and the eye took its stand for a
+# tilt. 6px of desktop between them.
+CLOCK_AT = (4.3625, 0.7875)
+# Which puts the mug out of its old place, because that is where the
+# clock now stands. It takes the back right instead - still behind the
+# mouse, clear of the clock's face.
+MUG_AT = (4.5500, 0.1000)
 
 
 def desk_pool(s, at, rx, ry, strength, dx=0, dy=0):
@@ -2778,35 +2900,49 @@ def room(cat=None, state=None):
         # to: the hour's cast falls on the glow as well as on
         # everything else, so a pool of warm light mixed a third of the
         # way toward night purple stops looking like a lamp that is on.
-        (5.2, lambda: (st['lamp'] and glow(s, *wall(5.9, -1, 118),
-                                           bands=((70, 0.14 + 0.13 * dark),
-                                                  (42, 0.26 + 0.22 * dark))),
+        # The lamp lights two surfaces: the wall behind its shade and the
+        # floor around its base. Both are centred on the lamp itself -
+        # the wall patch used to sit 25px to the left of the shade, far
+        # enough that it read as a bright mark on the wall rather than
+        # as the lamp lighting it. Three bands each instead of two, so
+        # the falloff steps down rather than ending on an edge.
+        # The food bowls and their mat, in the clear stretch of floor
+        # between the end of the bookshelf and the lamp. Their shadow is
+        # drawn here rather than inside bowl(): pool() darkens pixels
+        # that are already down, and obj() hands its function a blank
+        # surface, so the call bowl() makes for itself paints nothing.
+        (5.1, lambda: (pool(s, *grid(1.35, 4.2), 34, 17, 0.17),
+                       obj(s, bowl, 1.35, 4.2, tag='bowl'))),
+        (5.2, lambda: (st['lamp'] and glow(s, *wall(5.103, -1, 100),
+                                           bands=((74, 0.09 + 0.09 * dark),
+                                                  (50, 0.17 + 0.15 * dark),
+                                                  (28, 0.27 + 0.23 * dark))),
                        contact(s, -0.2, 4.9, 0.9, 0.9, 0.2),
                        cast(s, -0.2, 4.9, 1.0, 1.0, 0.11, 0.35),
                        obj(s, floor_lamp, 0.25, 5.3, st['lamp'],
                            tag='lamp'),
                        st['lamp'] and glow(s, *grid(0.25, 5.3),
-                                           bands=((58, 0.12 + 0.12 * dark),
-                                                  (34, 0.26 + 0.22 * dark))))),
+                                           bands=((62, 0.08 + 0.08 * dark),
+                                                  (42, 0.16 + 0.15 * dark),
+                                                  (24, 0.27 + 0.23 * dark))))),
         (9, lambda: (contact(s, 9.8, 0, 1, 1), cast(s, 9.8, 0, 1.2, 1.2),
                      obj(s, bedside, 9.8, 0, tag='bedside'),
                      obj(s, clock, 9.85, 0.08, 46, tag='alarm_clock'))),
         (11, lambda: (contact(s, 0, 7, 2, 3), cast(s, 0, 7, 2.2, 3.2),
                       obj(s, sofa, 0, 7, 3, tag='sofa'))),
-        # Off the wall and a tile in from the nightstand: a monstera
-        # spreads nearly two tiles across, and against j = 0 its leaves
-        # ran off the right edge of the canvas entirely.
-        (12, lambda: (contact(s, 10.9, 0, 0.9, 0.9, 0.2),
-                      cast(s, 10.9, 0, 1.0, 1.0, 0.11, 0.35),
-                      obj(s, monstera, 11.2, 0.25, tag='monstera'))),
-        # The cat's bed and bowl, moved off the back wall to the near end
-        # of the sofa - the end toward the front-left corner - standing on
-        # the floor beside the arm with a tile between them, so neither
-        # runs into the sofa or into the other.
-        (12.5, lambda: (contact(s, -0.4, 9.8, 1.1, 1.1, 0.19),
-                        cast(s, -0.4, 9.8, 1.2, 1.2, 0.10, 0.35),
-                        obj(s, cat_bed, 0.1, 10.3, tag='cat_bed'))),
-        (13, lambda: obj(s, bowl, 1.75, 10.6, tag='bowl')),
+        # Cream's bed takes the front right corner, beside the nightstand,
+        # where the monstera used to stand. Each keeps its own contact
+        # shadow and its own offset from its anchor; only the corner they
+        # sit in has been traded.
+        (12, lambda: (contact(s, 10.5, 0.65, 1.1, 1.1, 0.19),
+                      cast(s, 10.5, 0.65, 1.2, 1.2, 0.10, 0.35),
+                      obj(s, cat_bed, 11.0, 1.15, tag='cat_bed'))),
+        # And the monstera goes to the near end of the sofa. It spreads
+        # nearly two tiles across, which is why it never sat against a
+        # wall: at j = 0 its leaves ran clean off the canvas.
+        (12.5, lambda: (contact(s, -0.65, 10.5, 0.9, 0.9, 0.2),
+                        cast(s, -0.65, 10.5, 1.0, 1.0, 0.11, 0.35),
+                        obj(s, monstera, -0.35, 10.75, tag='monstera'))),
         (13.5, lambda: (pool(s, *grid(6, 7), 12, 6, 0.34),
                          obj(s, yarn, 6, 7, tag='yarn'))),
         (14, lambda: (foot_shadow(s, CAT_AT[0], CAT_AT[1], 14, 6, 0.26),

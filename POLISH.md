@@ -15,16 +15,7 @@ here — this file is a list, not a patch.
 
 ## Open
 
-- **The cat bed and the cat bowls have no contact shadow.** Both call
-  `pool()` as their first line — `pool(s, cx, cy, 50, 25, 0.16)` in
-  `bowl()`, `pool(s, cx, cy, 28, 14, 0.2)` in `cat_bed()` — but `pool`
-  only darkens pixels that are already down and `obj()` hands its
-  function a blank surface, so neither paints anything. The same bug
-  was fixed for the yarn, the keyboard, the mouse and the mug by moving
-  the call out into `room()`; these two are a one-line move each.
-  Parked because the cat, her bed and her bowls are not to be changed.
-  Shows at 1×. `art/iso2.py`, `bowl()` and `cat_bed()`.
-- **`floor_lamp()` has the same dead `pool()` call.** Harmless here —
+- **`floor_lamp()` has a dead `pool()` call.** Harmless here —
   `room()` already draws the lamp a `contact()` and a `cast()`, so the
   lamp does have its shadow. The line inside the function is simply
   dead, and reads as though the lamp were handling its own. Costs
@@ -33,6 +24,16 @@ here — this file is a list, not a patch.
 
 ## Done
 
+- ~~**The cat bed and the cat bowls have no contact shadow.**~~ Both
+  called `pool()` as their first line, where it paints nothing, because
+  `obj()` hands its function a blank surface. Both were moved into
+  `room()` when the two were relocated: the bed gets a `contact` and a
+  `cast`, the bowls a `pool`.
+- ~~**Walls carry the depth pass's stepped gradient.**~~ A floor is lit
+  from above and does fall off with distance; a flat wall facing the
+  room does not, and five stepped bands across it read as patches of
+  different paint. The wall half of `depth_bands()` is gone, and the
+  corner join is 3px wide rather than 9.
 - ~~**Sofa frame and cushions are close in value.**~~ The pair sat 18
   points of luminance apart at the top rung, inside the outline's own
   contrast, so the frame was drawn by its outline and little else. The
