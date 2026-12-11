@@ -1716,13 +1716,13 @@ def bed(s, i, j, length):
             for t in range(8):                      # a crease or two in it
                 s.put(x - 2 * t, y + t, H('cream', 0, 1))
 
-    # Two pillows of the same size, mirrored about the bed's centre line
-    # at i + length/2: 0.175 of a tile clear of the headboard's ends and
-    # 0.15 between them, so the margins at the two ends match each other
-    # as well as the gap in the middle.
+    # Two identical pillows centered as a pair along the mattress head.
+    # Their rounded inner corners meet, leaving a small natural dip
+    # instead of an empty strip of sheet between them.
     PA, PB = 1.25, 0.8
+    margin = (length - 2 * PA) / 2.0
     for k in range(2):
-        pi = i + 0.175 + k * (PA + 0.15)
+        pi = i + margin + k * PA
         pj = j + 0.16
         px = OX + int((pi - pj) * TW)
         py = OY + int((pi + pj) * TH) - 28
