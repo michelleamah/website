@@ -13,19 +13,29 @@ Each entry: what, where, and why it is not urgent.
   now; the frame reads mostly through its outline rather than its own
   tone. Fine at 1×, slightly flat at 6×+. `art/iso2.py`, roles `snowf`
   and `snowc`.
-- **Monitor sits right of the chair's line.** The keyboard moved on to
-  the chair's centre line, the monitor did not, so the workstation is
-  no longer one column. Deliberate — moving the monitor was out of
-  scope. `art/iso2.py`, `room()` and `desk_corner()`.
-- **Keyboard's near-left corner runs close to the desk's front edge.**
-  On the desk, but with little margin. `art/iso2.py`, `keyboard` at
-  `(2.0, 1.55)`.
+- ~~**Monitor sits right of the chair's line.**~~ Done. The three were
+  lined up on `i` alone, which is not a screen column; they now share
+  one `i - j`. See `WORKSTATION_COLUMN` in `art/iso2.py`.
+- ~~**Keyboard's near-left corner runs close to the desk's front
+  edge.**~~ Done, in the same pass: 15px clear of the front edge and
+  19px of the left.
 
 ## How to add to this list
 
 One bullet: what looks wrong, the file and the function or constant that
 controls it, and whether it shows at 1× or only when zoomed. No fixes
 here — this file is a list, not a patch.
+
+## Added 2026-12-11, merging codex-art
+
+- **The cat bowls have no contact shadow.** `bowl()` calls
+  `pool(s, cx, cy, 50, 25, 0.16)` as its first line, but `pool` only
+  darkens pixels that are already down and `obj()` hands it a blank
+  surface, so it paints nothing. The same bug was fixed for the yarn,
+  the keyboard, the mouse and the mug by moving the call out into
+  `room()`. Left alone here because the bowls are not to be changed —
+  it is a one-line move when they are back in scope. `art/iso2.py`,
+  `bowl()`.
 
 ## Added 2026-12-07, after phase 2
 
