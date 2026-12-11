@@ -605,7 +605,10 @@ def computer(s, i, j, up, dy=0):
 
     def inset(n):                       # how far the rounded corner eats
         d = min(n, n_end - n)           # into this column, top and bottom
-        return 3 if d == 0 else (2 if d < 3 else (1 if d < 7 else 0))
+        return (4 if d == 0 else
+                3 if d < 3 else
+                2 if d < 5 else
+                1 if d < 8 else 0)
 
     # Three faces and no fourth. The monitor is a thin box standing on
     # the desk, and from here only its front, its top and its down-right
