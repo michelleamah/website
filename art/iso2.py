@@ -1567,7 +1567,7 @@ def bookshelf(s, i, j, length):
     # left of the carcass's own front face IS the frame, already shaded
     # as that face. Four pixels, not eight - the case should read as a
     # case, not as a picture mount round the books.
-    STILE = 4
+    STILE = 5
     iso_box(s, i, j, 1, length, SH, 'cream', foot=3)
     end = iso_edge((p[0] - length * TW, p[1] + length * TH - SH), 1, +1)
     for n, (x, y) in enumerate(end):                # the side panel
