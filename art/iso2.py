@@ -2135,19 +2135,58 @@ def bowl(s, i, j):
 
 
 def yarn(s, i, j):
-    """A ball of pink yarn with a loose end trailing off it."""
+    """A round ball of yarn, wrapped in curved strands, with a loose end."""
     cx, cy = grid(i, j)
-    pool(s, cx, cy, 14, 7, 0.18)
-    for dy in range(-15, 1):
-        w = int(math.sqrt(max(0, 64 - (dy + 7.5) ** 2)) * 1.4) + 4
-        s.rect(cx - w, cy + dy, w * 2, 1, P('pink', 1))
-        s.rect(cx - w, cy + dy, (w * 2) // 4, 1, H('pink', 1, 2))
-    for k in range(10):                             # wound strands
-        s.put(cx - 9 + k * 2, cy - 13 + k, P('pink', 0))
-        s.put(cx - 8 + k * 2, cy - 12 + k, P('pink', 0))
-        s.put(cx - 5 + k * 2, cy - 3 - k, P('pink', 2))
-    for k in range(13):                             # the loose end
-        s.put(cx + 10 + k, cy - 2 + (k % 3), P('pink', 2))
+    rx, ry = 11, 10
+    sy = cy - ry
+    # A compact sphere silhouette: the highlight rolls toward the lit
+    # upper-right, then steps through pink into a lavender-tinted shade.
+    for dy in range(-ry, ry + 1):
+        ny = dy / float(ry)
+        half = int(round(rx * math.sqrt(max(0.0, 1.0 - ny * ny))))
+        for dx in range(-half, half + 1):
+            nx = dx / float(rx)
+            edge = (nx * nx + ny * ny) ** 0.5
+            if edge > 0.91:
+                c = P('pink', 2)
+            elif nx < -0.58:
+                c = P('pink', 2)
+            elif nx < -0.18:
+                c = H('pink', 1, 2)
+            elif nx < 0.30:
+                c = P('pink', 1)
+            elif nx < 0.70:
+                c = H('pink', 0, 1)
+            else:
+                c = P('pink', 0)
+            s.put(cx + dx, sy + dy, c)
+
+    # Curved wraps bow across the visible face. Every point is kept
+    # inside the sphere, so the strands follow its surface instead of
+    # reading as straight stripes laid over a disc.
+    for offset in (-5, 0, 5):
+        for dx in range(-rx, rx + 1):
+            dy = offset + int(round(0.48 * dx * dx / rx))
+            if dx * dx / float(rx * rx) + dy * dy / float(ry * ry) <= 0.82:
+                s.put(cx + dx, sy + dy, P('pink', 3))
+    for offset in (-5, 3):
+        for dy in range(-ry + 2, ry):
+            dx = offset + int(round(0.30 * dy * dy / ry))
+            if dx * dx / float(rx * rx) + dy * dy / float(ry * ry) <= 0.82:
+                s.put(cx + dx, sy + dy, H('pink', 2, 3))
+
+    # The strand leaves the lower-right edge, curls once, then trails
+    # along the rug in stepped pixel clusters.
+    trail = ((9, -3), (11, -2), (12, 0), (13, 2), (15, 3),
+             (17, 3), (19, 2), (21, 1), (23, 1), (25, 2),
+             (27, 3), (29, 3))
+    for (ax, ay), (bx, by) in zip(trail, trail[1:]):
+        steps = max(abs(bx - ax), abs(by - ay))
+        for step in range(steps + 1):
+            u = step / float(max(1, steps))
+            x = int(round(ax + (bx - ax) * u))
+            y = int(round(ay + (by - ay) * u))
+            s.put(cx + x, cy + y, P('pink', 2 if x < 16 else 1))
 
 
 def pot(s, cx, cy, w, ph, role, taper=0.76, soil='wood', on=None):
@@ -2678,7 +2717,8 @@ def room(cat=None, state=None):
                         cast(s, -0.4, 9.8, 1.2, 1.2, 0.10, 0.35),
                         obj(s, cat_bed, 0.1, 10.3, tag='cat_bed'))),
         (13, lambda: obj(s, bowl, 1.75, 10.6, tag='bowl')),
-        (13.5, lambda: obj(s, yarn, 6, 7, tag='yarn')),
+        (13.5, lambda: (pool(s, *grid(6, 7), 12, 6, 0.34),
+                         obj(s, yarn, 6, 7, tag='yarn'))),
         (14, lambda: (foot_shadow(s, CAT_AT[0], CAT_AT[1], 14, 6, 0.26),
                       foot_shadow(s, CAT_AT[0], CAT_AT[1], 22, 10, 0.12),
                       # Through obj() like everything else, so she is
