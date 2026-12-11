@@ -4,8 +4,15 @@
 # generated review/preview scratch
 art/_pub/
 art/_review/
+art/_preview/
 art/review.html
 art/_room/
+
+# Python bytecode. The build is stdlib-only and runs from source; the
+# caches are per-machine and per-interpreter, so they only ever show up
+# as noise in a diff.
+__pycache__/
+*.py[cod]
 
 # Reference material: template screenshots, mood-board images, annotated
 # mark-ups. Keep them local - they are somebody else's pixels and have no
