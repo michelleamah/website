@@ -789,7 +789,6 @@ def keyboard(s, i, j, up, dy=0):
     span, depth = 1.5, 11
     w = int(span * TW)
     p = (x - w // 2 + depth, y - w // 4 - depth // 2)
-    pool(s, x, y + 3, 26, 11, 0.12)
     iso_slab(s, p, span, depth, P('cream', 0), P('cream', 2), h=4)
     base = iso_edge(p, span, +1)
     for n in range(3, len(base) - 4, 4):
@@ -803,12 +802,13 @@ def mousepad(s, i, j, up, dy=0):
     """A small pad with the mouse on it, both flat on the desk."""
     x, y = grid(i, j, up)
     y += dy
-    span, depth = 0.8, 9
+    # 11 deep, not 9, so the pad's front and back edges fall on the same
+    # two lines as the keyboard's beside it. See WORKSTATION_COLUMN.
+    span, depth = 0.8, 11
     w = int(span * TW)
     p = (x - w // 2 + depth, y - w // 4 - depth // 2)
     iso_slab(s, p, span, depth, H('lilac', 0, 1), P('lilac', 2), h=2)
     mx, my = x + 6, y - 2
-    pool(s, mx, my + 3, 7, 4, 0.12)
     ellipse(s, mx, my + 1, 6, 4, P('cream', 2))             # the mouse
     ellipse(s, mx, my - 1, 6, 4, H('cream', 1, 2))
     ellipse(s, mx - 1, my - 2, 4, 2, H('cream', 0, 1))
@@ -821,7 +821,6 @@ def mug(s, i, j, up, dy=0):
     across, and at twice this it was a canister."""
     x, y = grid(i, j, up)
     y += dy
-    pool(s, x, y, 8, 4, 0.15)
     s.rect(x + 4, y - 10, 3, 2, P('butter', 2))             # the handle
     s.rect(x + 5, y - 9, 2, 5, P('butter', 2))
     s.rect(x + 4, y - 5, 3, 2, P('butter', 2))
@@ -2587,6 +2586,74 @@ STATE = {'lamp': True, 'curtain_r': 'open', 'curtain_l': 'open',
          'time': 'sunset'}
 
 
+# --- WORKSTATION_COLUMN ---------------------------------------------
+#
+# A vertical line on screen is a line of constant (i - j), because
+# x = OX + (i - j) * TW. It is NOT a line of constant i: moving one tile
+# along i moves a thing 32px right AND 16px down. The monitor, keyboard
+# and chair were lined up on i alone, which is why they drifted 83px
+# apart across the screen while the comment claimed they shared a line.
+#
+# So each of the three gets the (i - j) that puts its own drawn centre
+# on COL, and keeps the (i + j) that sets how far from the wall it
+# stands. COL is the desk's own middle, so the workstation sits in the
+# centre of the desk instead of crowding its left end.
+#
+#   i = (depth + col) / 2      j = (depth - col) / 2
+#
+# The centre nudges are each shape's drawn middle measured against its
+# anchor - the monitor hangs 5px right of its, the chair 1px, the
+# keyboard half a pixel left.
+# The column is set a little left of the desk's own middle, because
+# what should look centred is the keyboard AND the pad beside it, not
+# the keyboard alone. The pair is 88px wide across a 131px desk, so
+# centring the pair puts the keyboard - and with it the column - 28px
+# left of centre. Going further left runs the keyboard off the desk's
+# left edge; going right leaves the pad hanging over the right one.
+COL = 1.0625
+def _at(col, depth, nudge=0.0):
+    col -= nudge
+    return (depth + col) / 2.0, (depth - col) / 2.0
+
+MONI = _at(COL, 2.60, 0.1625)
+CHAIR = _at(COL, 3.99, 0.0231)
+# Far enough back from the desk's front edge to leave a clear band of
+# desktop, near enough that it still reads as belonging to the chair.
+KEYB = _at(COL, 3.75, -0.0125)
+# Hard right of the keyboard at the SAME depth. How far a flat thing on
+# the desk stands from the viewer is c = y - x/2, which works out to
+# depend on j alone - so sharing the keyboard's j puts the pad in the
+# keyboard's own depth band, and stepping along i alone slides it right
+# without moving it forward. 1.25 tiles leaves a 4px gap. Their front
+# and back edges then fall on the same two lines, which is also why the
+# pad is built one notch deeper below: an 11px slab like the keyboard's
+# rather than the 9px it had, so both edges line up and not just one.
+PAD = (KEYB[0] + 1.4375, KEYB[1])
+# The mug used to stand squarely behind the desk clock, 181 of its
+# pixels hidden by it. It goes to the back of the desk instead, in the
+# bare strip right of the monitor, where it is behind the mouse rather
+# than inside the clock.
+MUG_AT = (3.488, 0.622)
+# The clock takes the back right corner. The front right looks like the
+# better spot for the one thing on this desk that gets clicked, but the
+# desk is not wide enough: standing there, the clock's face reaches back
+# over the mouse pad's near corner, and there is no way to clear it
+# without hanging the clock off the right edge. At the back it is clear
+# of everything and still entirely in view.
+CLOCK_AT = (5.150, 1.019)
+
+
+def desk_pool(s, at, rx, ry, strength, dx=0, dy=0):
+    """The little shadow under a thing on the desk.
+
+    It has to be drawn out here, on the room itself: pool() darkens
+    pixels that are already laid down, and obj() hands its function a
+    blank surface, so the same call from inside keyboard() or mug()
+    silently painted nothing at all."""
+    x, y = grid(at[0], at[1], DESK_H)
+    pool(s, x + dx, y + dy, rx, ry, strength)
+
+
 def room(cat=None, state=None):
     """The whole room, built on nothing rather than on a filled canvas:
     the beams, the contact shadows and the floor grain only paint where
@@ -2654,41 +2721,34 @@ def room(cat=None, state=None):
                      glow(s, *grid(3, 1, 44),
                           bands=((34, 0.12 + 0.10 * dark),
                                  (20, 0.26 + 0.16 * dark))),
-                     # Straight out from the middle of the monitor: the
-                     # monitor faces down-left into the room, so "in
-                     # front of it" is more j at the SAME i, not the next
-                     # tile along the wall. Mouse and pad at the same j,
-                     # further along i, which is to the keyboard's right.
-                     obj(s, keyboard, 2.0, 1.55, DESK_H, dy=2, tag='keyboard'),
-                     desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6),
-                     obj(s, computer, 2.75, -0.15, DESK_H, dy=-6, tag='computer'),
-                     obj(s, mug, 3.9, 0.1, DESK_H, dy=2, tag='mug'),
-                     obj(s, mousepad, 2.98, 0.57, DESK_H, dy=2, tag='mousepad'),
-                     # Front-right of the desktop, past the mouse and in
-                     # front of the mug: the one patch of desk with
-                     # nothing already standing on it.
-                     desk_shadow(s, 4.7, 1.15, DESK_H, 12, 6, dy=2),
-                     obj(s, desk_clock, 4.7, 1.15, DESK_H, now, dy=2,
+                     # WORKSTATION_COLUMN says where these sit and why.
+                     # The pools go here rather than inside the objects:
+                     # pool() darkens pixels that are already down, and
+                     # obj() hands its function a blank surface, so a
+                     # shadow called from in there paints nothing at all.
+                     # Back of the desk first, front last, as everywhere
+                     # else: the monitor and the mug stand behind the
+                     # keyboard now, so they go down before it, and the
+                     # clock is the nearest thing on the desk, so last.
+                     desk_shadow(s, *MONI, DESK_H, 18, 8, dy=-6),
+                     obj(s, computer, *MONI, DESK_H, dy=-6, tag='computer'),
+                     desk_pool(s, MUG_AT, 8, 4, 0.15, dy=2),
+                     obj(s, mug, *MUG_AT, DESK_H, dy=2, tag='mug'),
+                     obj(s, steam, *MUG_AT, DESK_H, 0, dy=2),
+                     desk_shadow(s, *CLOCK_AT, DESK_H, 12, 6, dy=2),
+                     obj(s, desk_clock, *CLOCK_AT, DESK_H, now, dy=2,
                          tag='desk_clock'),
-                     obj(s, steam, 3.9, 0.1, DESK_H, 0, dy=2))),
+                     desk_pool(s, KEYB, 26, 11, 0.12, dy=5),
+                     obj(s, keyboard, *KEYB, DESK_H, dy=2, tag='keyboard'),
+                     obj(s, mousepad, *PAD, DESK_H, dy=2, tag='mousepad'),
+                     desk_pool(s, PAD, 7, 4, 0.12, dx=6, dy=3))),
         # The seat goes in BEFORE the desk and the back after it, so the
         # desktop laps over the front of the seat and the chair reads as
         # tucked under rather than parked in front of the desk.
-        # The monitor, the keyboard and the chair share one line out
-        # from the wall, and that line moved: at i = 2.0 it sat a fifth
-        # of the way along a desk that runs from 1.1 to 5.2, so a chair
-        # correctly centred on the keyboard still stood at the far left
-        # end of the desk with the bookshelf behind it. The whole
-        # workstation is on 2.75 now, near enough the middle, with the
-        # mousepad and the mug moved along to keep their spacing.
-        # i = 2.21 puts the seat's own centre on 2.75; j = 1.78 runs
-        # it from 1.78 to 2.86, so the desk's front edge at 2.4 crosses
-        # the seat with two fifths of it standing clear of the top -
-        # tucked under, but not swallowed by the desk.
-        (3.9, lambda: (contact(s, 2.21, 1.78, 1.2, 1.2, 0.2),
-                       cast(s, 2.21, 1.78, 1.3, 1.3, 0.10, 0.3),
-                       obj(s, chair, 2.21, 1.78, 'under', tag='chair'))),
-        (4.6, lambda: obj(s, chair, 2.21, 1.78, 'back', tag='chair')),
+        (3.9, lambda: (contact(s, *CHAIR, 1.2, 1.2, 0.2),
+                       cast(s, *CHAIR, 1.3, 1.3, 0.10, 0.3),
+                       obj(s, chair, *CHAIR, 'under', tag='chair'))),
+        (4.6, lambda: obj(s, chair, *CHAIR, 'back', tag='chair')),
         (6, lambda: (contact(s, 6.7, 0, 3, 3.1), cast(s, 6.7, 0, 3.2, 3.3),
                      obj(s, bed, 6.7, 0, 3, tag='bed'))),
         # The lamp pushes back harder the darker the room is. It has
@@ -2750,16 +2810,21 @@ def desk_corner(s, phase=0):
     coordinates. Step 1's whole test: if this reads at 1x, the rest of
     the room can be drawn the same way."""
     contact(s, 1.1, 0, 4.1, 2.4)
-    contact(s, 2.21, 1.78, 1.2, 1.2, 0.2)
-    obj(s, chair, 2.21, 1.78, 'under', tag='chair')
+    contact(s, *CHAIR, 1.2, 1.2, 0.2)
+    obj(s, chair, *CHAIR, 'under', tag='chair')
     obj(s, desk, 1.1, 0, 4.1, 2.4, tag='desk')
-    obj(s, keyboard, 2.0, 1.55, DESK_H, dy=2, tag='keyboard')
-    desk_shadow(s, 2.75, -0.15, DESK_H, 18, 8, dy=-6)
-    obj(s, computer, 2.75, -0.15, DESK_H, dy=-6, tag='computer')
-    obj(s, mug, 3.9, 0.1, DESK_H, dy=2, tag='mug')
-    obj(s, mousepad, 2.98, 0.57, DESK_H, dy=2, tag='mousepad')
-    obj(s, chair, 2.21, 1.78, 'back', tag='chair')
-    obj(s, steam, 3.9, 0.1, DESK_H, phase, dy=2)
+    desk_shadow(s, *MONI, DESK_H, 18, 8, dy=-6)
+    obj(s, computer, *MONI, DESK_H, dy=-6, tag='computer')
+    desk_pool(s, MUG_AT, 8, 4, 0.15, dy=2)
+    obj(s, mug, *MUG_AT, DESK_H, dy=2, tag='mug')
+    obj(s, steam, *MUG_AT, DESK_H, phase, dy=2)
+    desk_shadow(s, *CLOCK_AT, DESK_H, 12, 6, dy=2)
+    obj(s, desk_clock, *CLOCK_AT, DESK_H, 'sunset', dy=2, tag='desk_clock')
+    desk_pool(s, KEYB, 26, 11, 0.12, dy=5)
+    obj(s, keyboard, *KEYB, DESK_H, dy=2, tag='keyboard')
+    obj(s, mousepad, *PAD, DESK_H, dy=2, tag='mousepad')
+    desk_pool(s, PAD, 7, 4, 0.12, dx=6, dy=3)
+    obj(s, chair, *CHAIR, 'back', tag='chair')
 
 
 OUT = os.path.join(HERE, '_review')
