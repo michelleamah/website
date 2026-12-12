@@ -1718,30 +1718,46 @@ def bed(s, i, j, length):
             s.rect(x, y + 4, 1, 9, H('wood', 1, 2))
     iso_box(s, i, j, length, DEEP_, 10, 'oat', up=18)         # the mattress
 
-    dj = j + 1.0                                    # the duvet, from the
-    duvet(s, i, dj, length, DEEP_ - 1.0, 13, 'peri', up=28)    # pillows down
+    # --- the bedding -------------------------------------------------
+    #
+    # All of it mirrors about the mattress's own middle, CI. The old
+    # layout had no shared centre: the pillows stepped along i from a
+    # margin of their own, the duvet started at a fixed j and took the
+    # mattress's exact width, and the sheet took a third rule again. So
+    # the headboard, the pillows and the duvet each sat a little
+    # differently, and the duvet, being exactly as wide as what it was
+    # lying on, read as a lid rather than as bedding.
+    CI = i + length / 2.0
+    OVER = 0.12                             # 4px of overhang each side
 
-    # The sheet turned back over its head, built the same way so its
-    # edge rolls over instead of being cut square - but with no quilting
-    # and no creases of its own, because at seven pixels deep there is
-    # no room for either and both only muddle the fold.
-    duvet(s, i, dj, length, 0.44, 6, 'cream', up=41,
-          quilt=False, creases=False, pw=5)
-    sx = OX + int((i - dj) * TW)
-    sy = OY + int((i + dj) * TH) - 41
+    # The duvet, wider than the mattress on both long sides and past its
+    # foot, hung far enough to drop below the mattress top so it drapes
+    # over the edge. Its own top still lands at 41, where the throw
+    # folded across the foot expects to find it.
+    dj = j + 1.30
+    duvet(s, CI - (length / 2.0 + OVER), dj, length + 2 * OVER,
+          DEEP_ + OVER - 1.30, 18, 'peri', up=23)
+
+    # The sheet turned back over the duvet's head: a band the full width
+    # of the mattress, rounded the same way, with no quilting - seven
+    # pixels deep leaves a pattern nowhere to go and it only muddles
+    # the fold.
+    sj = j + 0.95
+    duvet(s, CI - (length / 2.0 + OVER), sj, length + 2 * OVER, 0.40, 7,
+          'cream', up=34, quilt=False, creases=False, pw=5)
+    sx = OX + int((CI - length / 2.0 - OVER - sj) * TW)
+    sy = OY + int((CI - length / 2.0 - OVER + sj) * TH) - 41
     for n, (x, y) in enumerate(iso_edge((sx, sy), length, +1)):
-        if 6 < n < length * TW * 2 - 7 and n % 23 == 11:
-            for t in range(5):                      # a crease or two in it
+        if 6 < n < length * TW - 7 and n % 29 == 13:
+            for t in range(4):                      # a crease or two in it
                 s.put(x - 2 * t, y + t, H('cream', 0, 1))
 
-    # Two identical pillows centered as a pair along the mattress head.
-    # Their rounded inner corners meet, leaving a small natural dip
-    # instead of an empty strip of sheet between them.
-    PA, PB = 1.25, 0.8
-    margin = (length - 2 * PA) / 2.0
+    # Two pillows of one size, side by side against the headboard, the
+    # pair centred on CI with a small gap down the middle.
+    PA, PB, GAP = 1.35, 0.80, 0.08
     for k in range(2):
-        pi = i + margin + k * PA
-        pj = j + 0.16
+        pi = CI - PA - GAP / 2.0 + k * (PA + GAP)
+        pj = j + 0.12
         px = OX + int((pi - pj) * TW)
         py = OY + int((pi + pj) * TH) - 28
         # Its shadow is its own shape, not a rectangle, and it darkens
@@ -1759,7 +1775,7 @@ def bed(s, i, j, length):
                                           1.0).items():
                 for x in range(lo, hi + 1):
                     dim(s, x, y, deep, once)
-        bed_pillow(s, pi, pj, PA, PB, 11, 'cream', up=28)
+        bed_pillow(s, pi, pj, PA, PB, 12, 'cream', up=28)
 
     tj = j + DEEP_ - 0.78                           # the throw, folded
     tx = OX + int((i - tj) * TW)                    # across the foot
@@ -2617,7 +2633,11 @@ def clock(s, i, j, up, dy=0):
     """A digital alarm clock, square to the wall: a flat box with a dark
     face and glowing pixel digits, standing along the wall's own lines
     rather than cornerwise to them."""
-    A, B, HH = 0.85, 0.3, 15
+    # Trimmed from 0.85 so there is visible nightstand to either side.
+    # At 0.85 on a one-tile top it left 1.6px of margin on one side and
+    # 3.2 on the other, and a box that nearly fills what it stands on
+    # reads as overhanging it - which is what made it look turned.
+    A, B, HH = 0.78, 0.3, 15
     iso_box(s, i, j, A, B, HH, 'slab', up=up)
     fx = OX + int((i - j - B) * TW)                 # the face that turns
     fy = OY + int((i + j + B) * TH) - up            # toward the room
@@ -2781,7 +2801,7 @@ PAD = (KEYB[0] + 1.3750, KEYB[1])
 # than as one thing adrift on the diagonal. Out in the back right
 # corner it had nothing to sit beside and the eye took its stand for a
 # tilt. 6px of desktop between them.
-CLOCK_AT = (4.3625, 0.7875)
+CLOCK_AT = (4.3625, 0.2719)
 # Which puts the mug out of its old place, because that is where the
 # clock now stands. It takes the back right instead - still behind the
 # mouse, clear of the clock's face.
@@ -2911,8 +2931,8 @@ def room(cat=None, state=None):
         # drawn here rather than inside bowl(): pool() darkens pixels
         # that are already down, and obj() hands its function a blank
         # surface, so the call bowl() makes for itself paints nothing.
-        (5.1, lambda: (pool(s, *grid(1.35, 4.2), 34, 17, 0.17),
-                       obj(s, bowl, 1.35, 4.2, tag='bowl'))),
+        (18.5, lambda: (pool(s, *grid(7.72, 10.30), 34, 17, 0.17),
+                        obj(s, bowl, 7.72, 10.30, tag='bowl'))),
         (5.2, lambda: (st['lamp'] and glow(s, *wall(5.103, -1, 100),
                                            bands=((74, 0.09 + 0.09 * dark),
                                                   (50, 0.17 + 0.15 * dark),
@@ -2927,16 +2947,16 @@ def room(cat=None, state=None):
                                                   (24, 0.27 + 0.23 * dark))))),
         (9, lambda: (contact(s, 9.8, 0, 1, 1), cast(s, 9.8, 0, 1.2, 1.2),
                      obj(s, bedside, 9.8, 0, tag='bedside'),
-                     obj(s, clock, 9.85, 0.08, 46, tag='alarm_clock'))),
+                     obj(s, clock, 9.91, 0.18, 46, tag='alarm_clock'))),
         (11, lambda: (contact(s, 0, 7, 2, 3), cast(s, 0, 7, 2.2, 3.2),
                       obj(s, sofa, 0, 7, 3, tag='sofa'))),
         # Cream's bed takes the front right corner, beside the nightstand,
         # where the monstera used to stand. Each keeps its own contact
         # shadow and its own offset from its anchor; only the corner they
         # sit in has been traded.
-        (12, lambda: (contact(s, 10.5, 0.65, 1.1, 1.1, 0.19),
-                      cast(s, 10.5, 0.65, 1.2, 1.2, 0.10, 0.35),
-                      obj(s, cat_bed, 11.0, 1.15, tag='cat_bed'))),
+        (19.7, lambda: (contact(s, 9.34, 9.34, 1.1, 1.1, 0.19),
+                        cast(s, 9.34, 9.34, 1.2, 1.2, 0.10, 0.35),
+                        obj(s, cat_bed, 9.84, 9.84, tag='cat_bed'))),
         # And the monstera goes to the near end of the sofa. It spreads
         # nearly two tiles across, which is why it never sat against a
         # wall: at j = 0 its leaves ran clean off the canvas.
