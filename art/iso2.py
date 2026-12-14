@@ -2749,63 +2749,66 @@ STATE = {'lamp': True, 'curtain_r': 'open', 'curtain_l': 'open',
 
 # --- WORKSTATION_COLUMN ---------------------------------------------
 #
-# A vertical line on screen is a line of constant (i - j), because
-# x = OX + (i - j) * TW. It is NOT a line of constant i: moving one tile
-# along i moves a thing 32px right AND 16px down. The monitor, keyboard
-# and chair were lined up on i alone, which is why they drifted 83px
-# apart across the screen while the comment claimed they shared a line.
+# The desk's centre line runs from the middle of its back edge, at the
+# wall, straight out into the room. On SCREEN that line is a diagonal,
+# not a vertical: coming one tile forward moves a thing 32px left and
+# 16px down. An earlier pass here reasoned the other way round - that a
+# screen vertical is a line of constant (i - j) - and put the monitor,
+# the keyboard and the chair on one such vertical, all three at x=462.
+# That is a line across the desk, not along it. It crosses the desk's
+# own centre line in the middle, so the monitor read as pushed left and
+# the chair as pushed right, which is exactly how it looked.
 #
-# So each of the three gets the (i - j) that puts its own drawn centre
-# on COL, and keeps the (i + j) that sets how far from the wall it
-# stands. COL is the desk's own middle, so the workstation sits in the
-# centre of the desk instead of crowding its left end.
+# The axis to share is
 #
-#   i = (depth + col) / 2      j = (depth - col) / 2
+#   d = y + x/2
 #
-# The centre nudges are each shape's drawn middle measured against its
-# anchor - the monitor hangs 5px right of its, the chair 1px, the
-# keyboard half a pixel left.
+# which depends only on how far along the desk's length a thing stands,
+# and not at all on how far out from the wall it is. (Its partner,
+# c = y - x/2, is the depth, and depends only on j.) The desk's drawn
+# top face runs d 444.5..575.0, so its centre line is d = 509.75.
 #
-# COL is the desk's own middle, so the monitor, the keyboard and the
-# chair stand in the centre of the desk and the pad sits out to the
-# right, where a mouse goes. The column was briefly set 28px left of
-# this, to centre the keyboard AND the pad as a pair - but what the eye
-# reads as the middle of a desk is the screen, not the midpoint of the
-# screen and the mouse, and 28px left of centre reads as a monitor
-# pushed into the corner.
-COL = 1.9375
-def _at(col, depth, nudge=0.0):
-    col -= nudge
-    return (depth + col) / 2.0, (depth - col) / 2.0
+# Each piece below is placed by solving for the anchor i that puts the
+# patch it actually STANDS ON at d = 509.75. The anchors come out far
+# apart, from 0.95 to 4.79, because every one of these functions draws
+# its shape at a different offset from the point it is handed.
+#
+# What counts as standing on it has to be read per shape, and getting
+# that wrong is how the monitor drifted in the first place. A bounding
+# box is no use: these are skewed parallelograms, so a box centre and a
+# contact centre disagree by up to 23px. The lowest pixel of each
+# column is no use either on a tall thing - on the monitor that traces
+# the bottom of the screen for most of its width and the foot only in
+# the middle, and the two average out 17px right of the foot. So:
+#
+#   monitor   its foot, the oval at grid(i, j, DESK_H) + dy - 3, whose
+#             d works out at 417 + 32i
+#   keyboard  the whole slab, which is flat, so its drawn d-centre is
+#             its footprint's
+#   mousepad  likewise
+#   chair     centred on its own anchor, d = 480 + 32i on the floor
+#
+# j is the depth out from the wall. It moves nothing across the desk,
+# so the two can be set independently.
+DESK_MID_D = 509.75                     # the desk's own centre line
 
-MONI = _at(COL, 2.6313, 0.1625)
-# Not tucked all the way under. The seat's near edge used to land within
-# a third of a pixel of the desk's own near edge, so the chair read as
-# pushed in and hid half the keyboard; it now stands 8px proud of that
-# edge, which separates the two and leaves the keys in view.
-CHAIR = _at(COL, 4.0398, 0.0231)
-# Back to the middle of the desk's depth: 24px of bare desktop between
-# the keys and the near edge, which is the band a wrist would rest on.
-KEYB = _at(COL, 3.5499, -0.0125)
-# Hard right of the keyboard at the SAME depth. How far a flat thing on
-# the desk stands from the viewer is c = y - x/2, which works out to
-# depend on j alone - so sharing the keyboard's j puts the pad in the
-# keyboard's own depth band, and stepping along i alone slides it right
-# without moving it forward. 1.25 tiles leaves a 4px gap. Their front
-# and back edges then fall on the same two lines, which is also why the
-# pad is built one notch deeper below: an 11px slab like the keyboard's
-# rather than the 9px it had, so both edges line up and not just one.
-PAD = (KEYB[0] + 1.3750, KEYB[1])
-# The clock stands immediately right of the monitor, in the monitor's
-# own depth band, so the two read as a pair squared to the desk rather
-# than as one thing adrift on the diagonal. Out in the back right
-# corner it had nothing to sit beside and the eye took its stand for a
-# tilt. 6px of desktop between them.
-CLOCK_AT = (4.3625, 0.2719)
-# Which puts the mug out of its old place, because that is where the
-# clock now stands. It takes the back right instead - still behind the
-# mouse, clear of the clock's face.
-MUG_AT = (4.5500, 0.1000)
+MONI  = (2.8984, 0.4282)                # near the back, on the line
+KEYB  = (2.4500, 0.8000)                # on the line, mid-depth
+# Not tucked all the way under: the seat stands 8px proud of the desk's
+# near edge, which separates the two and leaves the keys in view.
+CHAIR = (0.9505, 1.1570)                # on the line, on the floor
+# Hard right of the keyboard in the keyboard's own depth band: 3px of
+# desktop between their footprints, and the same c-centre, so their
+# front and back edges run on one pair of lines.
+PAD   = (3.8000, 0.8625)
+# Immediately right of the monitor and back against the wall, 3px clear
+# of the monitor's footprint. Centring the monitor leaves only 29.5px
+# of desktop to its right, and the clock takes 23.5 of it.
+CLOCK_AT = (4.7906, 0.2719)
+# Which leaves the mug the one gap at the right end that is clear of
+# everything: in front of the clock, behind the mouse, hard against the
+# desk's right edge with a pixel to spare.
+MUG_AT = (4.5000, 0.4000)
 
 
 def desk_pool(s, at, rx, ry, strength, dx=0, dy=0):
@@ -2926,13 +2929,16 @@ def room(cat=None, state=None):
         # enough that it read as a bright mark on the wall rather than
         # as the lamp lighting it. Three bands each instead of two, so
         # the falloff steps down rather than ending on an edge.
-        # The food bowls and their mat, in the clear stretch of floor
-        # between the end of the bookshelf and the lamp. Their shadow is
+        # The food bowls and their mat, beside Cream's bed and a little
+        # to its left, shifted toward the floor's near corner by the
+        # same three quarters of a tile as the bed. Three quarters is
+        # as far as the pair can go together: at a whole tile the mat's
+        # near corner leaves the drawn floorboards. Their shadow is
         # drawn here rather than inside bowl(): pool() darkens pixels
         # that are already down, and obj() hands its function a blank
         # surface, so the call bowl() makes for itself paints nothing.
-        (18.5, lambda: (pool(s, *grid(7.72, 10.30), 34, 17, 0.17),
-                        obj(s, bowl, 7.72, 10.30, tag='bowl'))),
+        (20.0, lambda: (pool(s, *grid(8.47, 11.05), 34, 17, 0.17),
+                        obj(s, bowl, 8.47, 11.05, tag='bowl'))),
         (5.2, lambda: (st['lamp'] and glow(s, *wall(5.103, -1, 100),
                                            bands=((74, 0.09 + 0.09 * dark),
                                                   (50, 0.17 + 0.15 * dark),
@@ -2951,12 +2957,12 @@ def room(cat=None, state=None):
         (11, lambda: (contact(s, 0, 7, 2, 3), cast(s, 0, 7, 2.2, 3.2),
                       obj(s, sofa, 0, 7, 3, tag='sofa'))),
         # Cream's bed takes the front right corner, beside the nightstand,
-        # where the monstera used to stand. Each keeps its own contact
-        # shadow and its own offset from its anchor; only the corner they
-        # sit in has been traded.
-        (19.7, lambda: (contact(s, 9.34, 9.34, 1.1, 1.1, 0.19),
-                        cast(s, 9.34, 9.34, 1.2, 1.2, 0.10, 0.35),
-                        obj(s, cat_bed, 9.84, 9.84, tag='cat_bed'))),
+        # where the monstera used to stand, nudged three quarters of a
+        # tile further toward the floor's near corner. Each keeps its own
+        # contact shadow and its own offset from its anchor.
+        (21.2, lambda: (contact(s, 10.09, 10.09, 1.1, 1.1, 0.19),
+                        cast(s, 10.09, 10.09, 1.2, 1.2, 0.10, 0.35),
+                        obj(s, cat_bed, 10.59, 10.59, tag='cat_bed'))),
         # And the monstera goes to the near end of the sofa. It spreads
         # nearly two tiles across, which is why it never sat against a
         # wall: at j = 0 its leaves ran clean off the canvas.
